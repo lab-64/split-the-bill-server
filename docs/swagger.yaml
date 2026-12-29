@@ -22,6 +22,9 @@ definitions:
           type: number
         description: include balance only if balance is set
         type: object
+      currency:
+        description: currency of the group
+        type: string
       date:
         type: string
       groupID:
@@ -78,6 +81,9 @@ definitions:
         items:
           $ref: '#/definitions/dto.BillDetailedOutput'
         type: array
+      currency:
+        description: empty if no currency was chosen for the group
+        type: string
       id:
         type: string
       invitationID:
@@ -94,6 +100,9 @@ definitions:
     type: object
   dto.GroupInput:
     properties:
+      currency:
+        description: ISO 4217 code, e.g. EUR; empty keeps the current currency
+        type: string
       name:
         type: string
       ownerID:
@@ -101,6 +110,9 @@ definitions:
     type: object
   dto.GroupTransactionOutput:
     properties:
+      currency:
+        description: currency of the group
+        type: string
       date:
         type: string
       groupId:
@@ -150,6 +162,20 @@ definitions:
   dto.LightUserInput:
     properties:
       username:
+        type: string
+    type: object
+  dto.PasswordResetConfirmInput:
+    properties:
+      code:
+        type: string
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  dto.PasswordResetRequestInput:
+    properties:
+      email:
         type: string
     type: object
   dto.TransactionOutput:
@@ -474,6 +500,26 @@ paths:
       summary: Update Group
       tags:
       - Group
+  /api/group/{id}/leave:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.GeneralResponse'
+      summary: Leave Group
+      tags:
+      - Group
   /api/group/{id}/transaction:
     post:
       consumes:
@@ -497,6 +543,33 @@ paths:
                   $ref: '#/definitions/dto.GroupTransactionOutput'
               type: object
       summary: Create Group Transaction & Clear Group
+      tags:
+      - Group
+  /api/group/{id}/transaction/preview:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/dto.GeneralResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.TransactionOutput'
+                  type: array
+              type: object
+      summary: Preview Group Transaction
       tags:
       - Group
   /api/group/invitation/{id}/accept:
@@ -732,6 +805,48 @@ paths:
                   $ref: '#/definitions/dto.UserCoreOutput'
               type: object
       summary: Register and Login User without Account
+      tags:
+      - User
+  /api/user/password-reset/confirm:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request Body
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PasswordResetConfirmInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.GeneralResponse'
+      summary: Confirm Password Reset
+      tags:
+      - User
+  /api/user/password-reset/request:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request Body
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PasswordResetRequestInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.GeneralResponse'
+      summary: Request Password Reset
       tags:
       - User
 swagger: "2.0"

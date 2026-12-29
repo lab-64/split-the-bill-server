@@ -67,3 +67,15 @@ func TestGroup_SortBillsByDate(t *testing.T) {
 	assert.Equal(t, TestBill2.ID, TestGroup.Bills[0].ID)
 	assert.Equal(t, TestBill.ID, TestGroup.Bills[1].ID)
 }
+
+func TestGroup_FormerMemberBalanceChanged(t *testing.T) {
+	member, former := uuid.New(), uuid.New()
+	group := Group{Members: []User{{ID: member}}}
+	before := map[uuid.UUID]float64{member: 10, former: -10}
+
+	assert.False(t, group.FormerMemberBalanceChanged(before, map[uuid.UUID]float64{member: 20, former: -10}), "Changes of members are allowed")
+	assert.False(t, group.FormerMemberBalanceChanged(before, map[uuid.UUID]float64{member: 10, former: -10.0000001}), "Floating point residues are ignored")
+	assert.True(t, group.FormerMemberBalanceChanged(before, map[uuid.UUID]float64{member: 20, former: -20}), "Changes of former members are rejected")
+	assert.True(t, group.FormerMemberBalanceChanged(before, nil), "Removing the balance of a former member is rejected")
+	assert.True(t, group.FormerMemberBalanceChanged(nil, map[uuid.UUID]float64{former: -5}), "Adding a balance for a non-member is rejected")
+}

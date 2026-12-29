@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"split-the-bill-server/domain/service/impl"
+	"split-the-bill-server/domain/service/mocks"
 	"split-the-bill-server/domain/util"
 	"split-the-bill-server/presentation/handler"
 	"split-the-bill-server/presentation/middleware"
@@ -20,6 +21,7 @@ import (
 )
 
 var (
+	mailer        = &mocks.MailerMock{Configured: true}
 	db            *database.Database
 	app           *fiber.App
 	sessionCookie = "session_cookie"
@@ -74,7 +76,7 @@ func setupTestEnv() {
 	userStorage, groupStorage, cookieStorage, billStorage := setupStorage()
 
 	// services
-	userService := impl.NewUserService(&userStorage, &cookieStorage)
+	userService := impl.NewUserService(&userStorage, &cookieStorage, &groupStorage, mailer)
 	groupService := impl.NewGroupService(&groupStorage)
 	billService := impl.NewBillService(&billStorage, &groupStorage)
 
@@ -116,7 +118,7 @@ func initDB() {
 		log.Fatal("Error while connecting to the database: " + err.Error())
 	}
 
-	err = sqliteDB.AutoMigrate(&User{}, &AuthCookie{}, &Credentials{}, &Group{}, &GroupInvitation{}, &Bill{}, &Item{}, &GroupTransaction{}, &Transaction{})
+	err = sqliteDB.AutoMigrate(&User{}, &AuthCookie{}, &Credentials{}, &Group{}, &GroupInvitation{}, &Bill{}, &Item{}, &GroupTransaction{}, &Transaction{}, &PasswordResetCode{})
 	if err != nil {
 		log.Fatal("Error while migrating the database: " + err.Error())
 	}

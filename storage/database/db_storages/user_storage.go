@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"split-the-bill-server/domain/model"
 	"split-the-bill-server/storage"
 	. "split-the-bill-server/storage/database"
@@ -20,8 +21,34 @@ func NewUserStorage(DB *Database) storage.IUserStorage {
 }
 
 func (u *UserStorage) Delete(id uuid.UUID) error {
-	tx := u.DB.Delete(&entity.User{}, "id = ?", id)
-	return tx.Error
+	// the user entry is anonymised instead of deleted: deleting it would cascade to the bills and groups of the user
+	// and change the balances of other users
+	return u.DB.Transaction(func(tx *gorm.DB) error {
+		for _, query := range []string{
+			"DELETE FROM group_members WHERE user_id = ?",
+			"DELETE FROM unseen_bills WHERE user_id = ?",
+			"DELETE FROM auth_cookies WHERE user_id = ?",
+			"DELETE FROM credentials WHERE user_id = ?",
+			"DELETE FROM password_reset_codes WHERE user_id = ?",
+		} {
+			if err := tx.Exec(query, id).Error; err != nil {
+				return err
+			}
+		}
+		// remove personal data, the email stays unique
+		res := tx.Model(&entity.User{}).Where("id = ?", id).Updates(map[string]interface{}{
+			"email":            "deleted-" + id.String() + "@deleted.invalid",
+			"username":         model.DeletedUsername,
+			"profile_img_path": "",
+		})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return storage.NoSuchUserError
+		}
+		return nil
+	})
 }
 
 func (u *UserStorage) GetAll() ([]model.User, error) {
@@ -137,4 +164,44 @@ func (u *UserStorage) SetCredentials(id uuid.UUID, passwordHash []byte) error {
 		return storage.InvalidUserInputError
 	}
 	return nil
+}
+
+func (u *UserStorage) SetPasswordResetCode(code model.PasswordResetCode) error {
+	codeEntity := converter.ToPasswordResetCodeEntity(code)
+	// replace an existing code of the user
+	res := u.DB.
+		Omit(clause.Associations).
+		Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, UpdateAll: true}).
+		Create(&codeEntity)
+	return res.Error
+}
+
+func (u *UserStorage) GetPasswordResetCode(userID uuid.UUID) (model.PasswordResetCode, error) {
+	var code entity.PasswordResetCode
+	res := u.DB.Take(&code, "user_id = ?", userID)
+	if res.Error != nil {
+		if errors.Is(res.Error, gorm.ErrRecordNotFound) {
+			return model.PasswordResetCode{}, storage.NoSuchPasswordResetCodeError
+		}
+		return model.PasswordResetCode{}, res.Error
+	}
+	return converter.ToPasswordResetCodeModel(code), nil
+}
+
+func (u *UserStorage) UsePasswordResetAttempt(userID uuid.UUID) error {
+	// increment in a single statement, so parallel requests can not exceed the maximum number of attempts
+	res := u.DB.Model(&entity.PasswordResetCode{}).
+		Where("user_id = ? AND attempts < ?", userID, model.PasswordResetMaxAttempts).
+		UpdateColumn("attempts", gorm.Expr("attempts + 1"))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return storage.NoSuchPasswordResetCodeError
+	}
+	return nil
+}
+
+func (u *UserStorage) DeletePasswordResetCode(userID uuid.UUID) error {
+	return u.DB.Delete(&entity.PasswordResetCode{}, "user_id = ?", userID).Error
 }

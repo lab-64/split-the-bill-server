@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/swagger"
 	"github.com/joho/godotenv"
+	"io/fs"
 	"log"
 	"os"
 	_ "split-the-bill-server/docs"
@@ -31,6 +33,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// load optional secrets (e.g. SMTP_PASSWORD), this file is not part of the repository
+	if err = godotenv.Load(".env.secrets"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatal(err)
+	}
 
 	// create storage directory for uploaded images
 	if err = os.MkdirAll("./uploads/profileImages", os.ModePerm); err != nil {
@@ -45,8 +51,14 @@ func main() {
 	// setup storage
 	userStorage, groupStorage, cookieStorage, billStorage := setupStorage()
 
+	// mailer for password reset emails
+	mailer := util.NewSMTPMailerFromEnv()
+	if !mailer.IsConfigured() {
+		log.Println("SMTP is not configured, password reset is disabled")
+	}
+
 	// services
-	userService := impl.NewUserService(&userStorage, &cookieStorage)
+	userService := impl.NewUserService(&userStorage, &cookieStorage, &groupStorage, mailer)
 	groupService := impl.NewGroupService(&groupStorage)
 	billService := impl.NewBillService(&billStorage, &groupStorage)
 

@@ -106,6 +106,7 @@ func ToGroupEntity(group model.Group) entity.Group {
 		Base:            entity.Base{ID: group.ID},
 		OwnerUID:        group.Owner.ID,
 		Name:            group.Name,
+		Currency:        group.Currency,
 		Members:         members,
 		GroupInvitation: entity.GroupInvitation{Base: entity.Base{ID: group.InvitationID}},
 	}
@@ -124,6 +125,7 @@ func ToGroupModel(group entity.Group) model.Group {
 	return model.Group{
 		ID:           group.ID,
 		Name:         group.Name,
+		Currency:     group.Currency,
 		Owner:        ToUserModel(group.Owner),
 		Members:      members,
 		Bills:        bills,
@@ -176,6 +178,7 @@ func ToGroupTransactionModel(g entity.GroupTransaction) model.GroupTransaction {
 		Date:         g.Date,
 		GroupID:      g.Group.ID,
 		GroupName:    g.Group.Name,
+		Currency:     g.Group.Currency,
 		Transactions: transactions,
 	}
 }
@@ -226,6 +229,30 @@ func ToItemModel(item entity.Item) model.Item {
 		Price:        item.Price,
 		BillID:       item.BillID,
 		Contributors: contributors,
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// PASSWORD RESET CODE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+func ToPasswordResetCodeEntity(code model.PasswordResetCode) entity.PasswordResetCode {
+	return entity.PasswordResetCode{
+		UserID:    code.UserID,
+		CodeHash:  code.CodeHash,
+		CreatedAt: code.CreatedAt,
+		ExpiresAt: code.ExpiresAt,
+		Attempts:  code.Attempts,
+	}
+}
+
+func ToPasswordResetCodeModel(code entity.PasswordResetCode) model.PasswordResetCode {
+	return model.PasswordResetCode{
+		UserID:    code.UserID,
+		CodeHash:  code.CodeHash,
+		CreatedAt: code.CreatedAt,
+		ExpiresAt: code.ExpiresAt,
+		Attempts:  code.Attempts,
 	}
 }
 

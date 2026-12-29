@@ -21,6 +21,9 @@ type IGroupStorage interface {
 	// DeleteGroup deletes the group with the given ID, or a NoSuchGroupError if no such group exists.
 	DeleteGroup(id UUID) error
 
+	// RemoveMember removes the user from the members of the group, or returns a NoSuchMemberError.
+	RemoveMember(groupID UUID, userID UUID) error
+
 	// AcceptGroupInvitation adds the associated user to a group
 	AcceptGroupInvitation(invitationID UUID, userID UUID) error
 

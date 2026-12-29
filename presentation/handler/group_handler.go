@@ -73,7 +73,7 @@ func (g GroupHandler) Update(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(id)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 	// parse request
 	var request dto.GroupInput
@@ -92,6 +92,9 @@ func (g GroupHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgGroupUpdate, err))
+		}
+		if errors.Is(err, domain.ErrOwnerNotMember) {
+			return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgGroupUpdate, err))
 		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgGroupUpdate, err))
 	}
@@ -123,8 +126,9 @@ func (h GroupHandler) GetByID(c *fiber.Ctx) error {
 	// get group
 	group, err := h.groupService.GetByID(requesterID, gid)
 	if err != nil {
+		// 403 instead of 401: the client logs out on 401, e.g. after the requester left the group
 		if errors.Is(err, domain.ErrNotAuthorized) {
-			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgGroupNotFound, err))
+			return Error(c, fiber.StatusForbidden, fmt.Sprintf(ErrMsgGroupNotFound, err))
 		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgGroupNotFound, err))
 	}
@@ -158,7 +162,7 @@ func (h GroupHandler) GetAll(c *fiber.Ctx) error {
 	if invitationID != "" {
 		uid, err := uuid.Parse(invitationID)
 		if err != nil {
-			return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, userID, err))
+			return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, invitationID, err))
 		}
 		invitationUUID = uid
 	}
@@ -193,7 +197,7 @@ func (h GroupHandler) Delete(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(id)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 	// get requesterID from context
 	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
@@ -241,6 +245,42 @@ func (h GroupHandler) AcceptInvitation(c *fiber.Ctx) error {
 	return Success(c, fiber.StatusOK, SuccessMsgInvitationHandled, nil)
 }
 
+// Leave removes the requester from the group. The balance of the requester has to be settled.
+//
+//	@Summary	Leave Group
+//	@Tags		Group
+//	@Accept		json
+//	@Produce	json
+//	@Param		id	path		string	true	"Group ID"
+//	@Success	200	{object}	dto.GeneralResponse
+//	@Router		/api/group/{id}/leave [post]
+func (h GroupHandler) Leave(c *fiber.Ctx) error {
+	// parse parameter
+	id := c.Params("id")
+	if id == "" {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParameterRequired, "id"))
+	}
+	groupID, err := uuid.Parse(id)
+	if err != nil {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
+	}
+	// get authenticated requesterID from context
+	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
+	// leave group
+	err = h.groupService.Leave(requesterID, groupID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotMember) {
+			return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgGroupLeave, err))
+		}
+		if errors.Is(err, domain.ErrOwnerCannotLeave) || errors.Is(err, domain.ErrUnsettledBalance) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgGroupLeave, err))
+		}
+		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgGroupLeave, err))
+	}
+
+	return Success(c, fiber.StatusOK, SuccessMsgGroupLeave, nil)
+}
+
 // CreateGroupTransaction creates a group transaction and clears the group
 //
 //	@Summary	Create Group Transaction & Clear Group
@@ -260,19 +300,63 @@ func (h GroupHandler) CreateGroupTransaction(c *fiber.Ctx) error {
 		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 
+	// parse optional request, older clients send an empty body
+	var request dto.GroupTransactionInput
+	if len(c.Body()) > 0 {
+		if err = c.BodyParser(&request); err != nil {
+			return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgGroupTransactionCreate, err))
+		}
+	}
+
 	// get authenticated requesterID from context
 	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
 
-	transaction, err := h.groupService.CreateGroupTransaction(requesterID, groupID)
+	transaction, err := h.groupService.CreateGroupTransaction(requesterID, groupID, request.ExpectedTransactions)
 
 	if err != nil {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgGroupTransactionCreate, err))
 		}
+		if errors.Is(err, domain.ErrSettlementChanged) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgGroupTransactionCreate, err))
+		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgGroupTransactionCreate, err))
 	}
 
 	return Success(c, fiber.StatusCreated, SuccessMsgGroupTransactionCreate, transaction)
+}
+
+// PreviewGroupTransaction returns the payments that would settle the group, without settling it.
+//
+//	@Summary	Preview Group Transaction
+//	@Tags		Group
+//	@Accept		json
+//	@Produce	json
+//	@Param		id	path		string	true	"Group ID"
+//	@Success	200	{object}	dto.GeneralResponse{data=[]dto.TransactionOutput}
+//	@Router		/api/group/{id}/transaction/preview [get]
+func (h GroupHandler) PreviewGroupTransaction(c *fiber.Ctx) error {
+	id := c.Params("id")
+	if id == "" {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParameterRequired, "id"))
+	}
+	groupID, err := uuid.Parse(id)
+	if err != nil {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
+	}
+	// get authenticated requesterID from context
+	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
+
+	transactions, err := h.groupService.PreviewGroupTransaction(requesterID, groupID)
+	if err != nil {
+		// 403 instead of 401: the client logs out on 401
+		if errors.Is(err, domain.ErrNotAuthorized) {
+			return Error(c, fiber.StatusForbidden, fmt.Sprintf(ErrMsgGroupTransactionPreview, err))
+		}
+		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgGroupTransactionPreview, err))
+	}
+
+	return Success(c, fiber.StatusOK, SuccessMsgGroupTransactionPreview, transactions)
 }
 
 // GetAllGroupTransactions returns all group transactions with applied filter.

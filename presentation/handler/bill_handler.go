@@ -39,15 +39,16 @@ func (h BillHandler) GetByID(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(id)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 	// get authenticated requester from context
 	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
 	// get bill
 	bill, err := h.billService.GetByID(requesterID, uid)
 	if err != nil {
+		// 403 instead of 401: the client logs out on 401, e.g. after the requester left the group
 		if errors.Is(err, domain.ErrNotAuthorized) {
-			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgBillNotFound, err))
+			return Error(c, fiber.StatusForbidden, fmt.Sprintf(ErrMsgBillNotFound, err))
 		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgBillNotFound, err))
 	}
@@ -83,6 +84,9 @@ func (h BillHandler) Create(c *fiber.Ctx) error {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgBillCreate, err))
 		}
+		if errors.Is(err, domain.ErrFormerMemberAffected) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgBillCreate, err))
+		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgBillCreate, err))
 	}
 
@@ -107,7 +111,7 @@ func (h BillHandler) Update(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(id)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 	// parse request
 	var request dto.BillUpdate
@@ -121,6 +125,9 @@ func (h BillHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgBillUpdate, err))
+		}
+		if errors.Is(err, domain.ErrFormerMemberAffected) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgBillUpdate, err))
 		}
 		if errors.Is(err, domain.ErrConcurrentModification) {
 			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgBillUpdate, err))
@@ -148,7 +155,7 @@ func (h BillHandler) Delete(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(id)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 	// get authenticated requester from context
 	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
@@ -157,6 +164,9 @@ func (h BillHandler) Delete(c *fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgBillDelete, err))
+		}
+		if errors.Is(err, domain.ErrFormerMemberAffected) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgBillDelete, err))
 		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgBillDelete, err))
 	}
@@ -183,7 +193,7 @@ func (h BillHandler) GetAllByUser(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(userID)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, userID, err))
 	}
 
 	var isUnseen *bool
@@ -224,7 +234,7 @@ func (h BillHandler) UpdateContribution(c *fiber.Ctx) error {
 	}
 	uid, err := uuid.Parse(id)
 	if err != nil {
-		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, uid, err))
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
 	}
 	// parse request
 	var request dto.ContributionInput
@@ -238,6 +248,9 @@ func (h BillHandler) UpdateContribution(c *fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgBillUpdate, err))
+		}
+		if errors.Is(err, domain.ErrFormerMemberAffected) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgBillUpdate, err))
 		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgBillUpdate, err))
 	}

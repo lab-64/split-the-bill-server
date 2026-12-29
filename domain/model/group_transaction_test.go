@@ -95,3 +95,41 @@ func TestSplitGroupBalance(t *testing.T) {
 		})
 	}
 }
+
+func TestSplitGroupBalance_FloatResidue(t *testing.T) {
+	owner, a, b := uuid.New(), uuid.New(), uuid.New()
+	// 10 split between three people leaves floating point residue
+	bill := Bill{Owner: User{ID: owner}, Items: []Item{{Price: 10, Contributors: []User{{ID: owner}, {ID: a}, {ID: b}}}}}
+	splits := ProduceTransactionsFromBalance(bill.CalculateBalance())
+	assert.Equalf(t, 2, len(splits), "Expected exactly one transaction per debtor")
+	for _, split := range splits {
+		assert.Equalf(t, owner, split.Creditor.ID, "Owner must be the creditor")
+		assert.InDeltaf(t, 10.0/3, split.Amount, 0.0001, "Wrong amount")
+	}
+
+	// residues alone must not produce transactions
+	splits = ProduceTransactionsFromBalance(map[uuid.UUID]float64{a: 1e-15, b: -1e-15})
+	assert.Equalf(t, 0, len(splits), "Residue must not produce transactions")
+}
+
+func TestSplitGroupBalance_Deterministic(t *testing.T) {
+	// equal amounts: the pairing of debtors and creditors depends on the order, it must be the same in every run
+	balance := map[uuid.UUID]float64{}
+	for i := 0; i < 4; i++ {
+		balance[uuid.New()] = 10
+		balance[uuid.New()] = -10
+	}
+	balance[uuid.New()] = 7
+	balance[uuid.New()] = -3.5
+	balance[uuid.New()] = -3.5
+	expected := ProduceTransactionsFromBalance(balance)
+	for run := 0; run < 50; run++ {
+		splits := ProduceTransactionsFromBalance(balance)
+		assert.Equal(t, len(expected), len(splits))
+		for i := range splits {
+			assert.Equal(t, expected[i].Debtor.ID, splits[i].Debtor.ID, "Debtor differs in run %d", run)
+			assert.Equal(t, expected[i].Creditor.ID, splits[i].Creditor.ID, "Creditor differs in run %d", run)
+			assert.Equal(t, expected[i].Amount, splits[i].Amount, "Amount differs in run %d", run)
+		}
+	}
+}

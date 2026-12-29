@@ -97,6 +97,9 @@ func (h UserHandler) Delete(c *fiber.Ctx) error {
 		if errors.Is(err, domain.ErrNotAuthorized) {
 			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgUserDelete, err))
 		}
+		if errors.Is(err, domain.ErrUnsettledBalance) || errors.Is(err, domain.ErrOwnsGroupsWithMembers) {
+			return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgUserDelete, err))
+		}
 		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgUserDelete, err))
 	}
 
@@ -306,4 +309,63 @@ func (h UserHandler) Update(c *fiber.Ctx) error {
 	}
 
 	return Success(c, fiber.StatusOK, SuccessMsgUserUpdate, retUser)
+}
+
+// RequestPasswordReset sends a password reset code to the email, if an account with a password exists for it.
+//
+//	@Summary	Request Password Reset
+//	@Tags		User
+//	@Accept		json
+//	@Produce	json
+//	@Param		request	body		dto.PasswordResetRequestInput	true	"Request Body"
+//	@Success	200		{object}	dto.GeneralResponse
+//	@Router		/api/user/password-reset/request [post]
+func (h UserHandler) RequestPasswordReset(c *fiber.Ctx) error {
+	var request dto.PasswordResetRequestInput
+	if err := c.BodyParser(&request); err != nil {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgUserParse, err))
+	}
+	if request.Email == "" {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgInputsInvalid, dto.ErrEmailRequired))
+	}
+	err := h.userService.RequestPasswordReset(request.Email)
+	if err != nil {
+		if errors.Is(err, domain.ErrMailNotConfigured) {
+			return Error(c, fiber.StatusServiceUnavailable, fmt.Sprintf(ErrMsgPasswordReset, err))
+		}
+		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgPasswordReset, err))
+	}
+
+	return Success(c, fiber.StatusOK, SuccessMsgPasswordResetRequested, nil)
+}
+
+// ConfirmPasswordReset sets a new password, if the reset code is valid.
+//
+//	@Summary	Confirm Password Reset
+//	@Tags		User
+//	@Accept		json
+//	@Produce	json
+//	@Param		request	body		dto.PasswordResetConfirmInput	true	"Request Body"
+//	@Success	200		{object}	dto.GeneralResponse
+//	@Router		/api/user/password-reset/confirm [post]
+func (h UserHandler) ConfirmPasswordReset(c *fiber.Ctx) error {
+	var request dto.PasswordResetConfirmInput
+	if err := c.BodyParser(&request); err != nil {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgUserParse, err))
+	}
+	if request.Email == "" || request.Code == "" {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgPasswordReset, domain.ErrInvalidResetCode))
+	}
+	if err := h.passwordValidator.ValidatePassword(request.Password); err != nil {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgBadPassword, err))
+	}
+	err := h.userService.ConfirmPasswordReset(request.Email, request.Code, request.Password)
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidResetCode) {
+			return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgPasswordReset, err))
+		}
+		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgPasswordReset, err))
+	}
+
+	return Success(c, fiber.StatusOK, SuccessMsgPasswordReset, nil)
 }

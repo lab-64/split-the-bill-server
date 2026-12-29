@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
 	"split-the-bill-server/domain/service/impl"
+	"split-the-bill-server/domain/service/mocks"
 	"split-the-bill-server/domain/util"
 	"split-the-bill-server/presentation/handler"
 	"split-the-bill-server/presentation/middleware"
@@ -31,7 +32,7 @@ func TestBuild(t *testing.T) {
 	billStorage := eph_storages.NewBillStorage(e)
 
 	//services
-	userService := impl.NewUserService(&userStorage, &cookieStorage)
+	userService := impl.NewUserService(&userStorage, &cookieStorage, &groupStorage, &mocks.MailerMock{})
 	groupService := impl.NewGroupService(&groupStorage)
 	billService := impl.NewBillService(&billStorage, &groupStorage)
 

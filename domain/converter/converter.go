@@ -34,6 +34,7 @@ func ToBillDetailedDTO(bill model.Bill) dto.BillDetailedOutput {
 		Items:     itemsDTO,
 		Owner:     ToUserCoreDTO(&bill.Owner),
 		GroupID:   bill.GroupID,
+		Currency:  bill.Currency,
 		Balance:   bill.Balance,
 	}
 }
@@ -64,12 +65,17 @@ func ToItemDTO(item model.Item) dto.ItemOutput {
 func ToGroupDetailedDTO(g model.Group) dto.GroupDetailedOutput {
 
 	billsDTO := ToBillDetailedDTOs(g.Bills)
+	// bills are shown in the currency of their group
+	for i := range billsDTO {
+		billsDTO[i].Currency = g.Currency
+	}
 	owner := ToUserCoreDTO(&g.Owner)
 	members := ToUserCoreDTOs(g.Members)
 	return dto.GroupDetailedOutput{
 		Owner:        owner,
 		ID:           g.ID,
 		Name:         g.Name,
+		Currency:     g.Currency,
 		Members:      members,
 		Bills:        billsDTO,
 		Balance:      g.Balance,
@@ -88,6 +94,7 @@ func ToGroupTransactionDTO(g model.GroupTransaction) dto.GroupTransactionOutput 
 		Date:         g.Date,
 		GroupID:      g.GroupID,
 		GroupName:    g.GroupName,
+		Currency:     g.Currency,
 		Transactions: ToTransactionDTOs(g.Transactions),
 	}
 }

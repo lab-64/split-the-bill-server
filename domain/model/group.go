@@ -9,6 +9,7 @@ import (
 type Group struct {
 	ID           uuid.UUID
 	Name         string
+	Currency     string
 	Owner        User
 	Members      []User
 	Bills        []Bill
@@ -27,6 +28,7 @@ func CreateGroup(id uuid.UUID, group dto.GroupInput, members []uuid.UUID) Group 
 		ID:           id,
 		Owner:        User{ID: group.OwnerID}, // store ownerID in empty User
 		Name:         group.Name,
+		Currency:     group.Currency,
 		Members:      memberModel,
 		InvitationID: uuid.New(),
 	}
@@ -67,4 +69,17 @@ func (group *Group) IsMember(memberID uuid.UUID) bool {
 		}
 	}
 	return isMember
+}
+
+// FormerMemberBalanceChanged reports whether changing a bill balance from before to after would change the balance of
+// a user who is no longer a member of the group. Former members can not see the group anymore, so their balance must stay as it was.
+func (group *Group) FormerMemberBalanceChanged(before map[uuid.UUID]float64, after map[uuid.UUID]float64) bool {
+	for _, balance := range []map[uuid.UUID]float64{before, after} {
+		for userID := range balance {
+			if !group.IsMember(userID) && !IsSettled(before[userID]-after[userID]) {
+				return true
+			}
+		}
+	}
+	return false
 }

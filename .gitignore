@@ -22,3 +22,6 @@ uploads*
 
 # Executable Application
 split-the-bill-server
+
+# Secrets (e.g. SMTP_PASSWORD)
+.env.secrets

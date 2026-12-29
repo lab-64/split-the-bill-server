@@ -568,6 +568,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/group/{id}/leave": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Group"
+                ],
+                "summary": "Leave Group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GeneralResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/group/{id}/transaction": {
             "post": {
                 "consumes": [
@@ -602,6 +633,52 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.GroupTransactionOutput"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/group/{id}/transaction/preview": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Group"
+                ],
+                "summary": "Preview Group Transaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/dto.GeneralResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.TransactionOutput"
+                                            }
                                         }
                                     }
                                 }
@@ -803,6 +880,72 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/user/password-reset/confirm": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Confirm Password Reset",
+                "parameters": [
+                    {
+                        "description": "Request Body",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.PasswordResetConfirmInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GeneralResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/user/password-reset/request": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Request Password Reset",
+                "parameters": [
+                    {
+                        "description": "Request Body",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.PasswordResetRequestInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GeneralResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/user/{id}": {
             "get": {
                 "consumes": [
@@ -960,6 +1103,10 @@ const docTemplate = `{
                         "type": "number"
                     }
                 },
+                "currency": {
+                    "description": "currency of the group",
+                    "type": "string"
+                },
                 "date": {
                     "type": "string"
                 },
@@ -1045,6 +1192,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/dto.BillDetailedOutput"
                     }
                 },
+                "currency": {
+                    "description": "empty if no currency was chosen for the group",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -1069,6 +1220,10 @@ const docTemplate = `{
         "dto.GroupInput": {
             "type": "object",
             "properties": {
+                "currency": {
+                    "description": "ISO 4217 code, e.g. EUR; empty keeps the current currency",
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -1080,6 +1235,10 @@ const docTemplate = `{
         "dto.GroupTransactionOutput": {
             "type": "object",
             "properties": {
+                "currency": {
+                    "description": "currency of the group",
+                    "type": "string"
+                },
                 "date": {
                     "type": "string"
                 },
@@ -1155,6 +1314,28 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.PasswordResetConfirmInput": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.PasswordResetRequestInput": {
+            "type": "object",
+            "properties": {
+                "email": {
                     "type": "string"
                 }
             }

@@ -49,9 +49,18 @@ func (g *GroupService) Update(requesterID uuid.UUID, groupID uuid.UUID, groupDTO
 		return dto.GroupDetailedOutput{}, ErrNotAuthorized
 	}
 
+	// new owner must be a member of the group
+	if !group.IsMember(groupDTO.OwnerID) {
+		return dto.GroupDetailedOutput{}, ErrOwnerNotMember
+	}
+
 	// Update fields
 	group.Name = groupDTO.Name
 	group.Owner.ID = groupDTO.OwnerID
+	// currency is optional, older clients do not send it
+	if groupDTO.Currency != "" {
+		group.Currency = groupDTO.Currency
+	}
 
 	group, err = g.groupStorage.UpdateGroup(group)
 	if err != nil {
@@ -81,6 +90,10 @@ func (g *GroupService) GetAll(requesterID uuid.UUID, userID uuid.UUID, invitatio
 	// Authorization
 	if userID != uuid.Nil && requesterID != userID {
 		return nil, ErrNotAuthorized
+	}
+	// without any filter only the requester's own groups are returned (prevents listing all groups)
+	if userID == uuid.Nil && invitationID == uuid.Nil {
+		userID = requesterID
 	}
 	groups, err := g.groupStorage.GetGroups(userID, invitationID)
 	if err != nil {
@@ -118,7 +131,78 @@ func (g *GroupService) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid
 	return err
 }
 
-func (g *GroupService) CreateGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID) (dto.GroupTransactionOutput, error) {
+func (g *GroupService) Leave(requesterID uuid.UUID, groupID uuid.UUID) error {
+	group, err := g.groupStorage.GetGroupByID(groupID)
+	if err != nil {
+		return err
+	}
+	if !group.IsMember(requesterID) {
+		return ErrNotMember
+	}
+	// the owner has to transfer the ownership or delete the group
+	if requesterID == group.Owner.ID {
+		return ErrOwnerCannotLeave
+	}
+	// leaving with open debts or credits would change the balances of the remaining members
+	balance := group.CalculateBalance()
+	if !model.IsSettled(balance[requesterID]) {
+		return ErrUnsettledBalance
+	}
+
+	return g.groupStorage.RemoveMember(groupID, requesterID)
+}
+
+func (g *GroupService) PreviewGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID) ([]dto.TransactionOutput, error) {
+	group, err := g.groupStorage.GetGroupByID(groupID)
+	if err != nil {
+		return nil, err
+	}
+	// Authorization: all members can see the payments, only the owner can settle the group
+	if !group.IsMember(requesterID) {
+		return nil, ErrNotAuthorized
+	}
+	transactions := model.ProduceTransactionsFromBalance(group.CalculateBalance())
+	// transactions only contain user IDs, add the user data for display
+	users := groupUsers(group)
+	for i := range transactions {
+		transactions[i].Debtor = users[transactions[i].Debtor.ID]
+		transactions[i].Creditor = users[transactions[i].Creditor.ID]
+	}
+	return converter.ToTransactionDTOs(transactions), nil
+}
+
+// groupUsers returns all users of the group, including users who only appear in bills (e.g. former members)
+func groupUsers(group model.Group) map[uuid.UUID]model.User {
+	users := make(map[uuid.UUID]model.User)
+	for _, bill := range group.Bills {
+		users[bill.Owner.ID] = bill.Owner
+		for _, item := range bill.Items {
+			for _, contributor := range item.Contributors {
+				users[contributor.ID] = contributor
+			}
+		}
+	}
+	for _, member := range group.Members {
+		users[member.ID] = member
+	}
+	return users
+}
+
+// matchesExpected reports whether the transactions are exactly the expected ones
+func matchesExpected(transactions []model.Transaction, expected []dto.TransactionInput) bool {
+	if len(transactions) != len(expected) {
+		return false
+	}
+	for i, transaction := range transactions {
+		if transaction.Debtor.ID != expected[i].DebtorID || transaction.Creditor.ID != expected[i].CreditorID ||
+			!model.IsSettled(transaction.Amount-expected[i].Amount) {
+			return false
+		}
+	}
+	return true
+}
+
+func (g *GroupService) CreateGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID, expected *[]dto.TransactionInput) (dto.GroupTransactionOutput, error) {
 	// get group
 	group, err := g.groupStorage.GetGroupByID(groupID)
 	if err != nil {
@@ -130,6 +214,10 @@ func (g *GroupService) CreateGroupTransaction(requesterID uuid.UUID, groupID uui
 	}
 	// create transactions
 	transactions := model.ProduceTransactionsFromBalance(group.CalculateBalance())
+	// the group must not be settled with other payments than the ones the owner confirmed
+	if expected != nil && !matchesExpected(transactions, *expected) {
+		return dto.GroupTransactionOutput{}, ErrSettlementChanged
+	}
 	groupTransaction := model.GroupTransaction{
 		ID:           uuid.New(),
 		GroupID:      groupID,

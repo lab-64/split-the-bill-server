@@ -33,6 +33,7 @@ type BillDetailedOutput struct {
 	Date      time.Time             `json:"date"`
 	Items     []ItemOutput          `json:"items"`
 	GroupID   uuid.UUID             `json:"groupID"`
+	Currency  string                `json:"currency"` // currency of the group
 	Owner     UserCoreOutput        `json:"owner"`
 	Balance   map[uuid.UUID]float64 `json:"balance,omitempty"` // include balance only if balance is set
 }

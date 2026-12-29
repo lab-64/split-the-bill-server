@@ -29,4 +29,8 @@ type IUserService interface {
 
 	// CreateLightUser creates a user without an account.
 	CreateLightUser(request dto.LightUserInput) (dto.UserCoreOutput, model.AuthCookie, error)
+
+	RequestPasswordReset(email string) error
+
+	ConfirmPasswordReset(email string, code string, password string) error
 }

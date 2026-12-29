@@ -28,6 +28,16 @@ type LightUserInput struct {
 	Username string `json:"username" form:"username"`
 }
 
+type PasswordResetRequestInput struct {
+	Email string `json:"email"`
+}
+
+type PasswordResetConfirmInput struct {
+	Email    string `json:"email"`
+	Code     string `json:"code"`
+	Password string `json:"password"`
+}
+
 type UserCoreOutput struct {
 	ID             uuid.UUID `json:"id"`
 	Email          string    `json:"email"`

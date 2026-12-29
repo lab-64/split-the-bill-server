@@ -12,6 +12,7 @@ type Bill struct {
 	Name             string
 	Date             time.Time
 	GroupID          uuid.UUID
+	Currency         string // currency of the group, not stored with the bill
 	Items            []Item
 	Balance          map[uuid.UUID]float64
 	UnseenFromUserID []uuid.UUID

@@ -62,6 +62,11 @@ func (g *GroupStorage) GetGroups(userID uuid.UUID, invitationID uuid.UUID) ([]mo
 	panic("implement me")
 }
 
+func (g *GroupStorage) RemoveMember(groupID uuid.UUID, userID uuid.UUID) error {
+	//TODO implement me
+	panic("implement me")
+}
+
 func (g *GroupStorage) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error {
 	//TODO implement me
 	panic("implement me")

@@ -9,7 +9,8 @@ import (
 // same ID or email.
 
 type IUserStorage interface {
-	// Delete deletes the user with the given ID from the storage, if it exists.
+	// Delete anonymises the user with the given ID: personal data, credentials, sessions, password reset codes and group
+	// memberships are removed. The user entry itself is kept, so bills and contributions keep their balances.
 	Delete(id UUID) error
 
 	// GetAll returns all users in the storage.
@@ -37,4 +38,17 @@ type IUserStorage interface {
 
 	// SetCredentials stores the password hash for the user. Updates the password if credentials already exist.
 	SetCredentials(id UUID, passwordHash []byte) error
+
+	// SetPasswordResetCode stores the password reset code for the user. An existing code of the user is replaced.
+	SetPasswordResetCode(code model.PasswordResetCode) error
+
+	// GetPasswordResetCode returns the password reset code of the user, or a NoSuchPasswordResetCodeError.
+	GetPasswordResetCode(userID UUID) (model.PasswordResetCode, error)
+
+	// UsePasswordResetAttempt atomically counts one attempt for the password reset code of the user. Returns a
+	// NoSuchPasswordResetCodeError if no code exists or the maximum number of attempts is reached.
+	UsePasswordResetAttempt(userID UUID) error
+
+	// DeletePasswordResetCode deletes the password reset code of the user, if it exists.
+	DeletePasswordResetCode(userID UUID) error
 }

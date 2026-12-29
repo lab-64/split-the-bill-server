@@ -12,43 +12,30 @@ ifneq (,$(wildcard .env))
 	export $(shell sed 's/=.*//' .env)
 endif
 
-# Export the database data to a file inside the container
-.PHONY: export-db
-export-db:
-	docker exec -t $(CONTAINER_NAME) pg_dump -U $(DB_USER) -d $(DB_NAME) --data-only -f /tmp/$(BACKUP_NAME).sql
-
-# Copy the backup file from the container to the host machine
-.PHONY: copy-backup
-copy-backup:
-	docker cp $(CONTAINER_NAME):/tmp/$(BACKUP_NAME).sql $(BACKUP_DIR)/$(BACKUP_NAME).sql
-
-# Full backup process
+# Full backup (schema + data) in the compressed custom format of pg_dump, streamed directly to the host.
+# The backup contains personal data and password hashes: it is only readable by the owner, copy it to a safe place.
 .PHONY: backup-db
 backup-db:
-	@make export-db
-	@make copy-backup
-	@echo "Backup completed and saved to $(BACKUP_DIR)/$(BACKUP_NAME).sql"
+	@mkdir -p $(BACKUP_DIR)
+	@docker exec $(CONTAINER_NAME) pg_dump -U $(DB_USER) -d $(DB_NAME) -Fc > $(BACKUP_DIR)/$(BACKUP_NAME).dump \
+		|| (rm -f $(BACKUP_DIR)/$(BACKUP_NAME).dump; echo "Backup failed"; exit 1)
+	@chmod 600 $(BACKUP_DIR)/$(BACKUP_NAME).dump
+	@echo "Backup saved to $(BACKUP_DIR)/$(BACKUP_NAME).dump"
 
-# Copy the backup file from the host to the container
-.PHONY: copy-backup-to-container
-copy-backup-to-container:
-	docker cp $(BACKUP_FILE) $(CONTAINER_NAME):/tmp/$(BACKUP_FILE_NAME)
-
-# Import the backup file into the PostgreSQL database
-.PHONY: import-db
-import-db:
-	docker exec -t $(CONTAINER_NAME) psql -U $(DB_USER) -d $(DB_NAME) -f /tmp/$(BACKUP_FILE_NAME)
-
-# Full import process with a specific backup file
+# Replace the content of the database with a backup. All or nothing: if the restore fails, the database is unchanged.
+# Supports .dump files (backup-db) and plain .sql files (older backups).
 .PHONY: load-backup
 load-backup:
 	@if [ -z "$(file)" ]; then \
-		echo "Please provide a backup file using 'make import-backup file=<backup_file>'"; \
+		echo "Please provide a backup file using 'make load-backup file=<backup_file>'"; \
 		exit 1; \
 	fi
-	@make copy-backup-to-container BACKUP_FILE=$(file) BACKUP_FILE_NAME=$(notdir $(file))
-	@make import-db BACKUP_FILE_NAME=$(notdir $(file))
-	@echo "Backup $(BACKUP_DIR)/$(BACKUP_FILE_NAME) imported into the database"
+	@if [ ! -f "$(file)" ]; then echo "Backup file $(file) not found"; exit 1; fi
+	@case "$(file)" in \
+		*.sql) docker exec -i $(CONTAINER_NAME) psql -U $(DB_USER) -d $(DB_NAME) -v ON_ERROR_STOP=1 --single-transaction -q < $(file) ;; \
+		*) docker exec -i $(CONTAINER_NAME) pg_restore -U $(DB_USER) -d $(DB_NAME) --clean --if-exists --single-transaction --no-owner < $(file) ;; \
+	esac || (echo "Restore failed, the database is unchanged"; exit 1)
+	@echo "Backup $(file) restored"
 
 # Open Postgres Docker container shell
 docker-db-shell:

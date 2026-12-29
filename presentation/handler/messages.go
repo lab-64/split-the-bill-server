@@ -13,6 +13,7 @@ const (
 	ErrMsgGroupNotFound = "Group not found: %v"
 	ErrMsgGetUserGroups = "Could not load user groups: %v"
 	ErrMsgGroupDelete   = "Could not delete group: %v"
+	ErrMsgGroupLeave    = "Could not leave group: %v"
 
 	// Group - SUCCESS
 	SuccessMsgGroupFound  = "Group found"
@@ -20,14 +21,17 @@ const (
 	SuccessMsgGroupCreate = "Group created"
 	SuccessMsgGroupUpdate = "Group updated"
 	SuccessMsgGroupDelete = "Group deleted"
+	SuccessMsgGroupLeave  = "Group left"
 
 	// Group transaction - ERROR
-	ErrMsgGroupTransactionCreate = "Could not create group transaction: %v"
-	ErrMsgGetUserTransactions    = "Could not get group transaction: %v"
+	ErrMsgGroupTransactionCreate  = "Could not create group transaction: %v"
+	ErrMsgGetUserTransactions     = "Could not get group transaction: %v"
+	ErrMsgGroupTransactionPreview = "Could not calculate payments: %v"
 
 	// Group transaction - SUCCESS
-	SuccessMsgGroupTransactionCreate = "Group transaction created"
-	SuccessMsgGroupTransactionFound  = "Group transaction found"
+	SuccessMsgGroupTransactionCreate  = "Group transaction created"
+	SuccessMsgGroupTransactionFound   = "Group transaction found"
+	SuccessMsgGroupTransactionPreview = "Payments calculated"
 
 	// Bill - ERROR
 	ErrMsgBillParse    = "Could not parse bill: %v"
@@ -55,6 +59,7 @@ const (
 	ErrMsgUserCredentialsParse = "Could not parse credentials: %v"
 	ErrMsgBadPassword          = "Bad Password: %v"
 	ErrMsgUserLogout           = "Could not log out: %v"
+	ErrMsgPasswordReset        = "Could not reset password: %v"
 
 	// User - SUCCESS
 	SuccessMsgUserLogin  = "User logged in"
@@ -64,6 +69,9 @@ const (
 	SuccessMsgUserDelete = "User deleted"
 	SuccessMsgUserUpdate = "User updated"
 	SuccessMsgUserLogout = "User logged out"
+	// same message for known and unknown emails, so the response does not reveal which emails are registered
+	SuccessMsgPasswordResetRequested = "If an account exists for this email, a reset code has been sent"
+	SuccessMsgPasswordReset          = "Password reset"
 
 	// Invitation - ERROR
 	ErrMsgInvitationHandle = "Could not handle invitation: %v"

@@ -4,6 +4,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// DeletedUsername is shown instead of the name of a deleted user
+const DeletedUsername = "Deleted user"
+
 type User struct {
 	ID             uuid.UUID
 	Email          string

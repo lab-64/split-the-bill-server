@@ -114,3 +114,23 @@ func (u *UserStorage) CreateLightUser(user model.User) (model.User, error) {
 func (u *UserStorage) SetCredentials(id uuid.UUID, passwordHash []byte) error {
 	panic("implement me")
 }
+
+func (u *UserStorage) SetPasswordResetCode(code model.PasswordResetCode) error {
+	//TODO implement me
+	panic("implement me")
+}
+
+func (u *UserStorage) GetPasswordResetCode(userID uuid.UUID) (model.PasswordResetCode, error) {
+	//TODO implement me
+	panic("implement me")
+}
+
+func (u *UserStorage) UsePasswordResetAttempt(userID uuid.UUID) error {
+	//TODO implement me
+	panic("implement me")
+}
+
+func (u *UserStorage) DeletePasswordResetCode(userID uuid.UUID) error {
+	//TODO implement me
+	panic("implement me")
+}

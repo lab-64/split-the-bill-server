@@ -1,33 +1,23 @@
 package util
 
 import (
-	"errors"
+	_ "embed"
 	"github.com/caitlinelfring/nist-password-validator/password"
 	"golang.org/x/crypto/bcrypt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"split-the-bill-server/domain"
+	"strings"
 )
+
+// commonPasswordList is embedded into the binary, so it does not depend on the source code being present at runtime
+//
+//go:embed common-password-list.txt
+var commonPasswordList string
 
 func NewPasswordValidator() (*password.Validator, error) {
 	// Setup Password Validation
 	var validator = password.NewValidator(false, 8, 64)
-	// Generate dynamically the path to the common-password-list.txt
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		// TODO: change error message
-		return nil, errors.New("cannot get current file path")
-	}
-	dir := filepath.Dir(filename)
-	path := filepath.Join(dir, "common-password-list.txt")
-	// Load common password list
-	commonPasswords, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
 	// Validate Passwords
-	err = validator.AddCommonPasswords(commonPasswords)
+	err := validator.AddCommonPasswords(strings.NewReader(commonPasswordList))
 	if err != nil {
 		return nil, err
 	}

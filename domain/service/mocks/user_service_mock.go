@@ -8,14 +8,16 @@ import (
 )
 
 var (
-	MockUserDelete          func(requesterID uuid.UUID, id uuid.UUID) error
-	MockUserGetAll          func() ([]dto.UserCoreOutput, error)
-	MockUserGetByID         func(id uuid.UUID) (dto.UserCoreOutput, error)
-	MockUserLogin           func(credentials dto.UserInput) (dto.UserCoreOutput, model.AuthCookie, error)
-	MockUserCreate          func(user dto.UserInput) (dto.UserCoreOutput, error)
-	MockUserUpdate          func(requesterID uuid.UUID, id uuid.UUID, user dto.UserInput, file []byte) (dto.UserCoreOutput, error)
-	MockUserLogout          func(requesterID uuid.UUID, token uuid.UUID) error
-	MockUserCreateLightUser func(request dto.LightUserInput) (dto.UserCoreOutput, model.AuthCookie, error)
+	MockUserDelete               func(requesterID uuid.UUID, id uuid.UUID) error
+	MockUserGetAll               func() ([]dto.UserCoreOutput, error)
+	MockUserGetByID              func(id uuid.UUID) (dto.UserCoreOutput, error)
+	MockUserLogin                func(credentials dto.UserInput) (dto.UserCoreOutput, model.AuthCookie, error)
+	MockUserCreate               func(user dto.UserInput) (dto.UserCoreOutput, error)
+	MockUserUpdate               func(requesterID uuid.UUID, id uuid.UUID, user dto.UserInput, file []byte) (dto.UserCoreOutput, error)
+	MockUserLogout               func(requesterID uuid.UUID, token uuid.UUID) error
+	MockUserCreateLightUser      func(request dto.LightUserInput) (dto.UserCoreOutput, model.AuthCookie, error)
+	MockUserRequestPasswordReset func(email string) error
+	MockUserConfirmPasswordReset func(email string, code string, password string) error
 )
 
 func NewUserServiceMock() service.IUserService {
@@ -55,4 +57,12 @@ func (u UserServiceMock) Update(requesterID uuid.UUID, id uuid.UUID, user dto.Us
 
 func (u UserServiceMock) CreateLightUser(request dto.LightUserInput) (dto.UserCoreOutput, model.AuthCookie, error) {
 	return MockUserCreateLightUser(request)
+}
+
+func (u UserServiceMock) RequestPasswordReset(email string) error {
+	return MockUserRequestPasswordReset(email)
+}
+
+func (u UserServiceMock) ConfirmPasswordReset(email string, code string, password string) error {
+	return MockUserConfirmPasswordReset(email, code, password)
 }

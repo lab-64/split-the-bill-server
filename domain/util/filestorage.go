@@ -27,6 +27,11 @@ func StoreFile(file []byte, userID uuid.UUID) (string, error) {
 	return filePath, nil
 }
 
+// DeleteUserFiles deletes all stored files of the user
+func DeleteUserFiles(userID uuid.UUID) error {
+	return deleteFilesWithPrefix("./uploads/profileImages", userID.String())
+}
+
 func deleteFilesWithPrefix(dirPath string, prefix string) error {
 	return filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
 		if err != nil {

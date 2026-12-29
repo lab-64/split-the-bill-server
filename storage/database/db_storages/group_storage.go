@@ -93,7 +93,7 @@ func (g *GroupStorage) GetGroups(userID uuid.UUID, invitationID uuid.UUID) ([]mo
 		tx = tx.Where("id IN (SELECT group_id FROM group_invitations WHERE id = ?)", invitationID)
 	}
 
-	tx.Order("created_at DESC").Find(&groups)
+	tx = tx.Order("created_at DESC").Find(&groups)
 
 	if tx.Error != nil {
 		return nil, tx.Error
@@ -103,21 +103,42 @@ func (g *GroupStorage) GetGroups(userID uuid.UUID, invitationID uuid.UUID) ([]mo
 }
 
 func (g *GroupStorage) DeleteGroup(id uuid.UUID) error {
-	// Delete entries from the unseen_bills table
-	if err := g.DB.Exec("DELETE FROM unseen_bills WHERE bill_id IN (SELECT id FROM bills WHERE group_id = ?)", id).Error; err != nil {
-		return err
-	}
+	// run in a transaction so a failure never leaves a group with partially deleted bills
+	return g.DB.Transaction(func(tx *gorm.DB) error {
+		// Delete entries from the unseen_bills table
+		if err := tx.Exec("DELETE FROM unseen_bills WHERE bill_id IN (SELECT id FROM bills WHERE group_id = ?)", id).Error; err != nil {
+			return err
+		}
 
-	// Delete the bills associated with the group
-	if err := g.DB.Where("group_id = ?", id).Delete(&entity.Bill{}).Error; err != nil {
-		return err
-	}
+		// Delete the bills associated with the group
+		if err := tx.Where("group_id = ?", id).Delete(&entity.Bill{}).Error; err != nil {
+			return err
+		}
 
-	// Delete the group
-	if err := g.DB.Delete(&entity.Group{}, id).Error; err != nil {
-		return storage.NoSuchGroupError
-	}
-	return nil
+		// Delete the group
+		if err := tx.Delete(&entity.Group{}, id).Error; err != nil {
+			return storage.NoSuchGroupError
+		}
+		return nil
+	})
+}
+
+func (g *GroupStorage) RemoveMember(groupID uuid.UUID, userID uuid.UUID) error {
+	return g.DB.Transaction(func(tx *gorm.DB) error {
+		// remove the user from the unseen lists of the group bills
+		if err := tx.Exec("DELETE FROM unseen_bills WHERE user_id = ? AND bill_id IN (SELECT id FROM bills WHERE group_id = ?)", userID, groupID).Error; err != nil {
+			return err
+		}
+		// bills and contributions of the user stay in the group
+		res := tx.Exec("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", groupID, userID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return storage.NoSuchMemberError
+		}
+		return nil
+	})
 }
 
 func (g *GroupStorage) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error {

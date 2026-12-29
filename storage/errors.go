@@ -15,10 +15,12 @@ var InvalidUserInputError = errors.New("invalid user input")
 // Credentials Errors
 var NoCredentialsError = errors.New("no credentials for user")
 var NoSuchCookieError = errors.New("no such cookie")
+var NoSuchPasswordResetCodeError = errors.New("no such password reset code")
 
 // Group Errors
 var GroupAlreadyExistsError = errors.New("group already exists")
 var NoSuchGroupError = errors.New("no such group")
+var NoSuchMemberError = errors.New("no such group member")
 
 // Bill Errors
 var BillAlreadyExistsError = errors.New("bill already exists")

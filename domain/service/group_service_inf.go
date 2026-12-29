@@ -29,9 +29,13 @@ type IGroupService interface {
 	// AcceptGroupInvitation accepts the invitation and adds user to the group.
 	AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error
 
+	Leave(requesterID uuid.UUID, groupID uuid.UUID) error
+
 	// CreateGroupTransaction creates a new group transaction and removes all bills from the group.
 	// *Authorization required: requester == group.Owner
-	CreateGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID) (dto.GroupTransactionOutput, error)
+	PreviewGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID) ([]dto.TransactionOutput, error)
+
+	CreateGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID, expected *[]dto.TransactionInput) (dto.GroupTransactionOutput, error)
 
 	// GetAllGroupTransactions returns all transactions for groups in which the user is a member.
 	// *Authorization required: requesterID == id (for param: userID)

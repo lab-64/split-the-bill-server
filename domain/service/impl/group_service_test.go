@@ -5,6 +5,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"split-the-bill-server/domain"
 	"split-the-bill-server/domain/model"
+	"split-the-bill-server/presentation/dto"
 	"split-the-bill-server/storage"
 	"split-the-bill-server/storage/mocks"
 	"testing"
@@ -162,4 +163,31 @@ func TestGroupService_GetAll(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGroupService_GetAll_NoFilter(t *testing.T) {
+	var requestedUserID uuid.UUID
+	mocks.MockGroupGetGroups = func(userID uuid.UUID, invitationID uuid.UUID) ([]model.Group, error) {
+		requestedUserID = userID
+		return []model.Group{TestGroup}, nil
+	}
+	// without filters only the requester's groups may be queried, never all groups
+	_, err := groupService.GetAll(TestUser.ID, uuid.Nil, uuid.Nil)
+	assert.Nilf(t, err, "Unexpected error")
+	assert.Equalf(t, TestUser.ID, requestedUserID, "Groups must be filtered by requester")
+}
+
+func TestGroupService_Update_OwnerNotMember(t *testing.T) {
+	mocks.MockGroupGetGroupByID = func(id uuid.UUID) (model.Group, error) {
+		return TestGroup, nil
+	}
+	mocks.MockGroupUpdateGroup = func(group model.Group) (model.Group, error) {
+		return group, nil
+	}
+	_, err := groupService.Update(TestUser.ID, TestGroup.ID, dto.GroupInput{OwnerID: uuid.New(), Name: "New Name"})
+	assert.Equalf(t, domain.ErrOwnerNotMember, err, "Ownership must not be transferred to a non-member")
+
+	ret, err := groupService.Update(TestUser.ID, TestGroup.ID, dto.GroupInput{OwnerID: TestUser2.ID, Name: "New Name"})
+	assert.Nilf(t, err, "Ownership transfer to a member must succeed")
+	assert.Equalf(t, TestUser2.ID, ret.Owner.ID, "Wrong owner")
 }

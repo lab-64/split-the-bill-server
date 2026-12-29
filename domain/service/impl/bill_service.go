@@ -27,8 +27,8 @@ func (b *BillService) Create(requesterID uuid.UUID, billDTO dto.BillCreate) (dto
 	if err != nil {
 		return dto.BillDetailedOutput{}, err
 	}
-	// Authorization
-	if !group.IsMember(requesterID) {
+	// Authorization: bills can only be created in the requester's name
+	if !group.IsMember(requesterID) || requesterID != billDTO.OwnerID {
 		return dto.BillDetailedOutput{}, domain.ErrNotAuthorized
 	}
 
@@ -49,12 +49,17 @@ func (b *BillService) Create(requesterID uuid.UUID, billDTO dto.BillCreate) (dto
 	}
 	// add item to bill
 	bill.Items = items
+	// only group members can be part of a new bill
+	if group.FormerMemberBalanceChanged(nil, bill.CalculateBalance()) {
+		return dto.BillDetailedOutput{}, domain.ErrFormerMemberAffected
+	}
 	// store bill in billStorage
 	bill, err = b.billStorage.Create(bill)
 	if err != nil {
 		return dto.BillDetailedOutput{}, err
 	}
 
+	bill.Currency = group.Currency
 	return converter.ToBillDetailedDTO(bill), err
 }
 
@@ -63,11 +68,6 @@ func (b *BillService) Update(requesterID uuid.UUID, billID uuid.UUID, billDTO dt
 	bill, err := b.billStorage.GetByID(billID)
 	if err != nil {
 		return dto.BillDetailedOutput{}, err
-	}
-	// Check if an update happened in the meantime
-	updatedAt := bill.UpdatedAt.Truncate(time.Second)
-	if !updatedAt.Equal(billDTO.UpdatedAt.Truncate(time.Second)) {
-		return dto.BillDetailedOutput{}, domain.ErrConcurrentModification
 	}
 	// Get group
 	group, err := b.groupStorage.GetGroupByID(bill.GroupID)
@@ -78,7 +78,13 @@ func (b *BillService) Update(requesterID uuid.UUID, billID uuid.UUID, billDTO dt
 	if !group.IsMember(requesterID) {
 		return dto.BillDetailedOutput{}, domain.ErrNotAuthorized
 	}
+	// Check if an update happened in the meantime
+	updatedAt := bill.UpdatedAt.Truncate(time.Second)
+	if !updatedAt.Equal(billDTO.UpdatedAt.Truncate(time.Second)) {
+		return dto.BillDetailedOutput{}, domain.ErrConcurrentModification
+	}
 
+	balanceBefore := bill.CalculateBalance()
 	// delete user from unseen list if bill is viewed
 	if billDTO.Viewed {
 		bill.UnseenFromUserID = removeEntryFromSlice(bill.UnseenFromUserID, requesterID)
@@ -95,11 +101,16 @@ func (b *BillService) Update(requesterID uuid.UUID, billID uuid.UUID, billDTO dt
 	bill.Name = billDTO.Name
 	bill.Date = billDTO.Date
 	bill.Items = items
+	// the balance of users who left the group must not change
+	if group.FormerMemberBalanceChanged(balanceBefore, bill.CalculateBalance()) {
+		return dto.BillDetailedOutput{}, domain.ErrFormerMemberAffected
+	}
 	bill, err = b.billStorage.UpdateBill(bill)
 	if err != nil {
 		return dto.BillDetailedOutput{}, err
 	}
 
+	bill.Currency = group.Currency
 	return converter.ToBillDetailedDTO(bill), err
 }
 
@@ -121,6 +132,7 @@ func (b *BillService) GetByID(requesterID uuid.UUID, id uuid.UUID) (dto.BillDeta
 
 	balance := bill.CalculateBalance()
 	bill.Balance = balance
+	bill.Currency = group.Currency
 
 	return converter.ToBillDetailedDTO(bill), err
 }
@@ -134,6 +146,15 @@ func (b *BillService) Delete(requesterID uuid.UUID, id uuid.UUID) error {
 	// Authorization
 	if requesterID != bill.Owner.ID {
 		return domain.ErrNotAuthorized
+	}
+	// Get group
+	group, err := b.groupStorage.GetGroupByID(bill.GroupID)
+	if err != nil {
+		return err
+	}
+	// the balance of users who left the group must not change
+	if group.FormerMemberBalanceChanged(bill.CalculateBalance(), nil) {
+		return domain.ErrFormerMemberAffected
 	}
 	// Delete bill
 	return b.billStorage.DeleteBill(id)
@@ -162,9 +183,10 @@ func (b *BillService) GetAllByUserID(requesterID uuid.UUID, userID uuid.UUID, is
 				continue
 			}
 
-			// set balance
+			// set balance and currency
 			billPointer := &bill
 			billPointer.Balance = billPointer.CalculateBalance()
+			billPointer.Currency = group.Currency
 			// store bill in return array
 			billDTOs = append(billDTOs, converter.ToBillDetailedDTO(bill))
 		}
@@ -189,15 +211,16 @@ func (b *BillService) HandleContribution(requesterID uuid.UUID, billID uuid.UUID
 	if !group.IsMember(requesterID) {
 		return domain.ErrNotAuthorized
 	}
+	balanceBefore := bill.CalculateBalance()
 	// update item contributions
 	for _, contributionEntry := range contribution.Contribution {
 		// get item
 		i, item := getItemFromID(contributionEntry.ItemID, bill.Items)
 		// skip items which are not in the bill
 		if i == -1 {
-			break
+			continue
 		}
-		if contributionEntry.Contributed {
+		if contributionEntry.Contributed && !isContributor(requesterID, item.Contributors) {
 			// add item to contributor list
 			bill.Items[i].Contributors = append(item.Contributors, model.User{ID: requesterID})
 		}
@@ -205,6 +228,10 @@ func (b *BillService) HandleContribution(requesterID uuid.UUID, billID uuid.UUID
 			// remove item from contributor list
 			bill.Items[i].Contributors = removeUserFromContributors(requesterID, item.Contributors)
 		}
+	}
+	// the balance of users who left the group must not change (e.g. their share of an item)
+	if group.FormerMemberBalanceChanged(balanceBefore, bill.CalculateBalance()) {
+		return domain.ErrFormerMemberAffected
 	}
 	// update unseen list
 	bill.UnseenFromUserID = removeEntryFromSlice(bill.UnseenFromUserID, requesterID)
@@ -231,6 +258,16 @@ func removeUserFromContributors(userID uuid.UUID, contributors []model.User) []m
 		}
 	}
 	return contributors
+}
+
+// isContributor checks if the user with the given userID is in the contributors list
+func isContributor(userID uuid.UUID, contributors []model.User) bool {
+	for _, contributor := range contributors {
+		if contributor.ID == userID {
+			return true
+		}
+	}
+	return false
 }
 
 // orderBillsByDate orders bills by date descending

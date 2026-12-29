@@ -13,6 +13,7 @@ var (
 	MockGroupGetGroups             func(uuid.UUID, uuid.UUID) ([]model.Group, error)
 	MockGroupDeleteGroup           func(uuid.UUID) error
 	MockGroupAcceptGroupInvitation func(uuid.UUID, uuid.UUID) error
+	MockGroupRemoveMember          func(uuid.UUID, uuid.UUID) error
 	MockGroupCreateTransaction     func(transaction model.GroupTransaction) (model.GroupTransaction, error)
 	MockGroupGetTransactions       func(uuid.UUID) ([]model.GroupTransaction, error)
 )
@@ -42,6 +43,10 @@ func (g GroupStorageMock) GetGroups(userID uuid.UUID, invitationID uuid.UUID) ([
 
 func (g GroupStorageMock) DeleteGroup(id uuid.UUID) error {
 	return MockGroupDeleteGroup(id)
+}
+
+func (g GroupStorageMock) RemoveMember(groupID uuid.UUID, userID uuid.UUID) error {
+	return MockGroupRemoveMember(groupID, userID)
 }
 
 func (g GroupStorageMock) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error {

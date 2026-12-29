@@ -191,3 +191,47 @@ func TestBillService_Create(t *testing.T) {
 		})
 	}
 }
+
+func TestBillService_Create_ForeignOwner(t *testing.T) {
+	mocks.MockGroupGetGroupByID = func(id uuid.UUID) (model.Group, error) {
+		return TestGroup, nil
+	}
+	// a group member must not create a bill in the name of another member
+	_, err := billService.Create(TestUser.ID, dto.BillCreate{OwnerID: TestUser2.ID, Name: "Foreign Bill", GroupID: TestGroup.ID})
+	assert.Equalf(t, domain.ErrNotAuthorized, err, "Wrong error")
+}
+
+func TestBillService_HandleContribution(t *testing.T) {
+	itemID := uuid.New()
+	var storedBill model.Bill
+	mocks.MockBillGetByID = func(id uuid.UUID) (model.Bill, error) {
+		// fresh bill per call, requester is already a contributor
+		return model.Bill{
+			ID:    id,
+			Owner: TestUser,
+			Items: []model.Item{{ID: itemID, Name: "Item", Price: 10, Contributors: []model.User{TestUser}}},
+		}, nil
+	}
+	mocks.MockGroupGetGroupByID = func(id uuid.UUID) (model.Group, error) {
+		return TestGroup, nil
+	}
+	mocks.MockBillUpdate = func(bill model.Bill) (model.Bill, error) {
+		storedBill = bill
+		return bill, nil
+	}
+
+	// unknown item first: must be skipped without dropping the following entries
+	err := billService.HandleContribution(TestUser.ID, TestBill.ID, dto.ContributionInput{Contribution: []dto.HasContributed{
+		{ItemID: uuid.New(), Contributed: true},
+		{ItemID: itemID, Contributed: true},
+	}})
+	assert.Nilf(t, err, "Unexpected error")
+	assert.Equalf(t, 1, len(storedBill.Items[0].Contributors), "Contributor must not be added twice")
+
+	err = billService.HandleContribution(TestUser.ID, TestBill.ID, dto.ContributionInput{Contribution: []dto.HasContributed{
+		{ItemID: uuid.New(), Contributed: true},
+		{ItemID: itemID, Contributed: false},
+	}})
+	assert.Nilf(t, err, "Unexpected error")
+	assert.Equalf(t, 0, len(storedBill.Items[0].Contributors), "Contribution after unknown item must be applied")
+}

@@ -60,6 +60,8 @@ func SetupRoutes(app *fiber.App, u UserHandler, g GroupHandler, b BillHandler, a
 	userRoute.Post("/", u.Register)
 	userRoute.Post("/noaccount", u.RegisterLightUser)
 	userRoute.Post("/login", u.Login)
+	userRoute.Post("/password-reset/request", u.RequestPasswordReset)
+	userRoute.Post("/password-reset/confirm", u.ConfirmPasswordReset)
 	userRoute.Put("/:id", a.Authenticate, u.Update)
 	userRoute.Delete("/:id", a.Authenticate, u.Delete)
 	userRoute.Post("/logout", a.Authenticate, u.Logout)
@@ -78,7 +80,9 @@ func SetupRoutes(app *fiber.App, u UserHandler, g GroupHandler, b BillHandler, a
 	groupRoute := api.Group("/group")
 	// routes
 	groupRoute.Post("/invitation/:id/accept", a.Authenticate, g.AcceptInvitation)
+	groupRoute.Get("/:id/transaction/preview", a.Authenticate, g.PreviewGroupTransaction)
 	groupRoute.Post("/:id/transaction/", a.Authenticate, g.CreateGroupTransaction)
+	groupRoute.Post("/:id/leave", a.Authenticate, g.Leave)
 	groupRoute.Get("/transaction/", a.Authenticate, g.GetAllGroupTransactions)
 	groupRoute.Put("/:id", a.Authenticate, g.Update)
 	groupRoute.Get("/:id", a.Authenticate, g.GetByID)

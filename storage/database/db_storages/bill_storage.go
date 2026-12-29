@@ -77,17 +77,23 @@ func (b *BillStorage) UpdateBill(bill model.Bill) (model.Bill, error) {
 			Where("bill_id = ?", billEntity.ID).
 			Delete(&entity.Item{}).
 			Error
+		if err != nil {
+			return err
+		}
 
-		// insert new items with contributors
+		// insert new items with contributors (any error rolls back the whole update)
 		for _, item := range billEntity.Items {
 			err = tx.
 				Preload("Contributors").
 				Create(&item).
 				First(&item, "id = ?", item.ID).
 				Error
+			if err != nil {
+				return err
+			}
 		}
 
-		return err
+		return nil
 	})
 
 	return converter.ToBillModel(billEntity), err

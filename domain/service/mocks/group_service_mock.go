@@ -12,8 +12,10 @@ var (
 	MockGroupGetByID               func(requesterID uuid.UUID, id uuid.UUID) (dto.GroupDetailedOutput, error)
 	MockGroupGetAll                func(requesterID uuid.UUID, userID uuid.UUID, invitationID uuid.UUID) ([]dto.GroupDetailedOutput, error)
 	MockGroupAcceptGroupInvitation func(invitationID uuid.UUID, userID uuid.UUID) error
+	MockGroupLeave                 func(requesterID uuid.UUID, groupID uuid.UUID) error
 	MockGroupDelete                func(requesterID uuid.UUID, id uuid.UUID) error
-	MockGroupTransactionCreate     func(requesterID uuid.UUID, id uuid.UUID) (dto.GroupTransactionOutput, error)
+	MockGroupTransactionPreview    func(requesterID uuid.UUID, id uuid.UUID) ([]dto.TransactionOutput, error)
+	MockGroupTransactionCreate     func(requesterID uuid.UUID, id uuid.UUID, expected *[]dto.TransactionInput) (dto.GroupTransactionOutput, error)
 	MockGroupTransactionGetAll     func(requesterID uuid.UUID, userID uuid.UUID) ([]dto.GroupTransactionOutput, error)
 )
 
@@ -48,8 +50,16 @@ func (g GroupServiceMock) AcceptGroupInvitation(invitationID uuid.UUID, userID u
 	return MockGroupAcceptGroupInvitation(invitationID, userID)
 }
 
-func (g GroupServiceMock) CreateGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID) (dto.GroupTransactionOutput, error) {
-	return MockGroupTransactionCreate(requesterID, groupID)
+func (g GroupServiceMock) Leave(requesterID uuid.UUID, groupID uuid.UUID) error {
+	return MockGroupLeave(requesterID, groupID)
+}
+
+func (g GroupServiceMock) PreviewGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID) ([]dto.TransactionOutput, error) {
+	return MockGroupTransactionPreview(requesterID, groupID)
+}
+
+func (g GroupServiceMock) CreateGroupTransaction(requesterID uuid.UUID, groupID uuid.UUID, expected *[]dto.TransactionInput) (dto.GroupTransactionOutput, error) {
+	return MockGroupTransactionCreate(requesterID, groupID, expected)
 }
 
 func (g GroupServiceMock) GetAllGroupTransactions(requesterID uuid.UUID, userID uuid.UUID) ([]dto.GroupTransactionOutput, error) {

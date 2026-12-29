@@ -1,0 +1,12 @@
+# Never copy secrets, user data or database backups into an image
+.env
+.env.*
+uploads/
+storage/database/backups/
+*.dump
+*.sql
+integration_tests/gorm.db
+
+# Not needed for building
+.git/
+.idea/

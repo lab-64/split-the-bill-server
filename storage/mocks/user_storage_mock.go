@@ -16,6 +16,11 @@ var (
 	MockUserUpdate          func(user model.User) (model.User, error)
 	MockUserCreateLightUser func(user model.User) (model.User, error)
 	MockUserSetCredentials  func(id uuid.UUID, passwordHash []byte) error
+
+	MockUserSetPasswordResetCode    func(code model.PasswordResetCode) error
+	MockUserGetPasswordResetCode    func(userID uuid.UUID) (model.PasswordResetCode, error)
+	MockUserUsePasswordResetAttempt func(userID uuid.UUID) error
+	MockUserDeletePasswordResetCode func(userID uuid.UUID) error
 )
 
 func NewUserStorageMock() storage.IUserStorage {
@@ -59,4 +64,20 @@ func (u UserStorageMock) CreateLightUser(user model.User) (model.User, error) {
 
 func (u UserStorageMock) SetCredentials(id uuid.UUID, passwordHash []byte) error {
 	return MockUserSetCredentials(id, passwordHash)
+}
+
+func (u UserStorageMock) SetPasswordResetCode(code model.PasswordResetCode) error {
+	return MockUserSetPasswordResetCode(code)
+}
+
+func (u UserStorageMock) GetPasswordResetCode(userID uuid.UUID) (model.PasswordResetCode, error) {
+	return MockUserGetPasswordResetCode(userID)
+}
+
+func (u UserStorageMock) UsePasswordResetAttempt(userID uuid.UUID) error {
+	return MockUserUsePasswordResetAttempt(userID)
+}
+
+func (u UserStorageMock) DeletePasswordResetCode(userID uuid.UUID) error {
+	return MockUserDeletePasswordResetCode(userID)
 }

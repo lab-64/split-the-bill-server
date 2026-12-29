@@ -43,3 +43,14 @@ func TestGroupInput_ValidateInput(t *testing.T) {
 		})
 	}
 }
+
+func TestGroupInput_ValidateInput_Currency(t *testing.T) {
+	valid := []string{"", "EUR", "USD", "CHF"}
+	for _, currency := range valid {
+		assert.Nilf(t, GroupInput{OwnerID: uuid.New(), Name: "Group", Currency: currency}.ValidateInput(), "Currency %q must be valid", currency)
+	}
+	invalid := []string{"eur", "EURO", "€", "E1R"}
+	for _, currency := range invalid {
+		assert.Equalf(t, ErrGroupCurrencyInvalid, GroupInput{OwnerID: uuid.New(), Name: "Group", Currency: currency}.ValidateInput(), "Currency %q must be invalid", currency)
+	}
+}

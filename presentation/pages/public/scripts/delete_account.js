@@ -39,7 +39,8 @@ document.getElementById('deleteButton').addEventListener('click', async function
             document.getElementById('loginForm').style.display = 'block';
             window.location.reload(); // Reload the page to reset the form
         } else {
-            alert('Failed to delete account');
+            const data = await response.json();
+            alert('Failed to delete account\n' + data["message"]);
         }
     }
 });
