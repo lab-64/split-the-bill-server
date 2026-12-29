@@ -376,6 +376,16 @@ func TestPasswordReset_LimitsAndExpiry(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, confirmReset(t, user.Email, code, "Another-Secure-Pass-42").StatusCode)
 	assert.NotNil(t, login(t, user.Email, testPassword), "Password must be unchanged")
 
+	// a still valid code is replaced after the resend delay, and the delay applies to the new code as well
+	requestReset(t, user.Email)
+	require.Equal(t, 2, len(mailer.SentTo))
+	require.NoError(t, db.Context.Model(&entity.PasswordResetCode{}).Where("user_id = ?", user.ID).
+		Update("created_at", time.Now().Add(-2*model.PasswordResetResendDelay)).Error)
+	requestReset(t, user.Email)
+	require.Equal(t, 3, len(mailer.SentTo))
+	requestReset(t, user.Email)
+	assert.Equal(t, 3, len(mailer.SentTo), "Replaced code must restart the resend delay")
+
 	// users without account get no email
 	var lightUser dto.UserCoreOutput
 	resp := request(t, http.MethodPost, "/api/user/noaccount", dto.LightUserInput{Username: "Light"}, nil, &lightUser)
@@ -383,6 +393,60 @@ func TestPasswordReset_LimitsAndExpiry(t *testing.T) {
 	mailer.SentTo = nil
 	requestReset(t, lightUser.Email)
 	assert.Equal(t, 0, len(mailer.SentTo))
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Invitation
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestGroupInvitation(t *testing.T) {
+	owner, member, outsider := newUser(t), newUser(t), newUser(t)
+	group := newGroup(t, owner, "EUR", member)
+	newBill(t, owner, group.ID, 30, owner.ID, member.ID)
+	invitationRoute := "/api/group/invitation/" + group.InvitationID.String()
+
+	// the invitation code alone does not reveal members, bills and balances
+	var groups []dto.GroupDetailedOutput
+	resp := request(t, http.MethodGet, "/api/group?invitationId="+group.InvitationID.String(), nil, outsider.Cookie, &groups)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Empty(t, groups, "Non-members must not get the group by invitation")
+	resp = request(t, http.MethodGet, "/api/group?invitationId="+group.InvitationID.String(), nil, member.Cookie, &groups)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, 1, len(groups), "Members still get their group by invitation")
+
+	// the preview only contains public data
+	var invitation dto.GroupInvitationOutput
+	resp = request(t, http.MethodGet, invitationRoute, nil, outsider.Cookie, &invitation)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, group.ID, invitation.GroupID)
+	assert.Equal(t, "Test Group", invitation.GroupName)
+	assert.Equal(t, "Tester", invitation.OwnerName)
+	assert.Equal(t, 2, invitation.MemberCount)
+	assert.Equal(t, "EUR", invitation.Currency)
+	assert.False(t, invitation.IsMember)
+	var raw json.RawMessage
+	request(t, http.MethodGet, invitationRoute, nil, outsider.Cookie, &raw)
+	assert.NotContains(t, string(raw), "@", "Preview must not contain emails")
+
+	// unknown and invalid codes
+	unknownRoute := "/api/group/invitation/" + uuid.New().String()
+	assert.Equal(t, http.StatusNotFound, request(t, http.MethodGet, unknownRoute, nil, outsider.Cookie, nil).StatusCode)
+	assert.Equal(t, http.StatusNotFound, request(t, http.MethodPost, unknownRoute+"/accept", nil, outsider.Cookie, nil).StatusCode)
+	assert.Equal(t, http.StatusBadRequest, request(t, http.MethodGet, "/api/group/invitation/not-a-code", nil, outsider.Cookie, nil).StatusCode)
+
+	// joining returns the group, joining twice is rejected without changing anything (and without logging out)
+	resp = request(t, http.MethodPost, invitationRoute+"/accept", nil, outsider.Cookie, &invitation)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, group.ID, invitation.GroupID)
+	assert.True(t, invitation.IsMember)
+	assert.Equal(t, 3, invitation.MemberCount)
+	assert.True(t, isMember(getGroup(t, outsider, group.ID), outsider.ID))
+	assert.Equal(t, http.StatusConflict, request(t, http.MethodPost, invitationRoute+"/accept", nil, outsider.Cookie, nil).StatusCode)
+	assert.Equal(t, 3, len(getGroup(t, owner, group.ID).Members))
+
+	resp = request(t, http.MethodGet, invitationRoute, nil, outsider.Cookie, &invitation)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.True(t, invitation.IsMember)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

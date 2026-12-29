@@ -14,3 +14,5 @@ var ErrFormerMemberAffected = errors.New("the change would affect the balance of
 var ErrInvalidResetCode = errors.New("invalid or expired reset code")
 var ErrMailNotConfigured = errors.New("sending emails is not configured")
 var ErrSettlementChanged = errors.New("the group changed in the meantime, please check the payments again")
+var ErrInvitationNotFound = errors.New("invitation not found, please check the invitation code")
+var ErrAlreadyMember = errors.New("you are already a member of this group")

@@ -168,10 +168,13 @@ func (u *UserStorage) SetCredentials(id uuid.UUID, passwordHash []byte) error {
 
 func (u *UserStorage) SetPasswordResetCode(code model.PasswordResetCode) error {
 	codeEntity := converter.ToPasswordResetCodeEntity(code)
-	// replace an existing code of the user
+	// replace an existing code of the user, UpdateAll would keep the old created_at and break the resend delay
 	res := u.DB.
 		Omit(clause.Associations).
-		Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, UpdateAll: true}).
+		Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "user_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"code_hash", "created_at", "expires_at", "attempts"}),
+		}).
 		Create(&codeEntity)
 	return res.Error
 }

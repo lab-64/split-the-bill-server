@@ -45,6 +45,10 @@ func SetupRoutes(app *fiber.App, u UserHandler, g GroupHandler, b BillHandler, a
 		return c.Send(fileContent)
 	})
 
+	app.Get("/.well-known/apple-app-site-association", appleAppSiteAssociation)
+	// invitation links, the apps open them directly if installed
+	app.Get("/join/:code", joinPage)
+
 	// serve static images to authenticated users
 	app.Use("/image/", a.Authenticate)
 	app.Static("/image/", "./uploads/profileImages") // hide the real storage path
@@ -79,6 +83,7 @@ func SetupRoutes(app *fiber.App, u UserHandler, g GroupHandler, b BillHandler, a
 	// group routes
 	groupRoute := api.Group("/group")
 	// routes
+	groupRoute.Get("/invitation/:id", a.Authenticate, g.GetInvitation)
 	groupRoute.Post("/invitation/:id/accept", a.Authenticate, g.AcceptInvitation)
 	groupRoute.Get("/:id/transaction/preview", a.Authenticate, g.PreviewGroupTransaction)
 	groupRoute.Post("/:id/transaction/", a.Authenticate, g.CreateGroupTransaction)

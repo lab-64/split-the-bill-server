@@ -1,6 +1,7 @@
 package converter
 
 import (
+	"github.com/google/uuid"
 	"split-the-bill-server/domain/model"
 	"split-the-bill-server/presentation/dto"
 	"strings"
@@ -80,6 +81,18 @@ func ToGroupDetailedDTO(g model.Group) dto.GroupDetailedOutput {
 		Bills:        billsDTO,
 		Balance:      g.Balance,
 		InvitationID: g.InvitationID,
+	}
+}
+
+func ToGroupInvitationDTO(g model.Group, requesterID uuid.UUID) dto.GroupInvitationOutput {
+	return dto.GroupInvitationOutput{
+		InvitationID: g.InvitationID,
+		GroupID:      g.ID,
+		GroupName:    g.Name,
+		OwnerName:    g.Owner.Username,
+		MemberCount:  len(g.Members),
+		Currency:     g.Currency,
+		IsMember:     g.IsMember(requesterID),
 	}
 }
 

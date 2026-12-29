@@ -212,6 +212,45 @@ func (h GroupHandler) Delete(c *fiber.Ctx) error {
 	return Success(c, fiber.StatusOK, SuccessMsgGroupDelete, nil)
 }
 
+// invitationError returns the response for errors of invitation requests.
+func invitationError(c *fiber.Ctx, err error) error {
+	if errors.Is(err, domain.ErrInvitationNotFound) {
+		return Error(c, fiber.StatusNotFound, fmt.Sprintf(ErrMsgInvitationHandle, err))
+	}
+	if errors.Is(err, domain.ErrAlreadyMember) {
+		return Error(c, fiber.StatusConflict, fmt.Sprintf(ErrMsgInvitationHandle, err))
+	}
+	return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgInvitationHandle, err))
+}
+
+// GetInvitation returns a preview of the group for an invitation (name, owner, number of members), without private data.
+//
+//	@Summary	Get Group Invitation
+//	@Tags		Group
+//	@Accept		json
+//	@Produce	json
+//	@Param		id	path		string	true	"Invitation ID"
+//	@Success	200	{object}	dto.GeneralResponse{data=dto.GroupInvitationOutput}
+//	@Router		/api/group/invitation/{id} [get]
+func (h GroupHandler) GetInvitation(c *fiber.Ctx) error {
+	// parse parameter
+	id := c.Params("id")
+	if id == "" {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParameterRequired, "id"))
+	}
+	invitationID, err := uuid.Parse(id)
+	if err != nil {
+		return Error(c, fiber.StatusBadRequest, fmt.Sprintf(ErrMsgParseUUID, id, err))
+	}
+	// get authenticated requesterID from context
+	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
+	invitation, err := h.groupService.GetInvitation(requesterID, invitationID)
+	if err != nil {
+		return invitationError(c, err)
+	}
+	return Success(c, fiber.StatusOK, SuccessMsgInvitationFound, invitation)
+}
+
 // AcceptInvitation accepts a group invitation.
 //
 //	@Summary	Accept Group Invitation
@@ -219,7 +258,7 @@ func (h GroupHandler) Delete(c *fiber.Ctx) error {
 //	@Accept		json
 //	@Produce	json
 //	@Param		id	path		string	true	"Invitation ID"
-//	@Success	200	{object}	dto.GeneralResponse
+//	@Success	200	{object}	dto.GeneralResponse{data=dto.GroupInvitationOutput}
 //	@Router		/api/group/invitation/{id}/accept [post]
 func (h GroupHandler) AcceptInvitation(c *fiber.Ctx) error {
 	// parse parameter
@@ -234,15 +273,12 @@ func (h GroupHandler) AcceptInvitation(c *fiber.Ctx) error {
 	// get authenticated requesterID from context
 	requesterID := c.Locals(middleware.UserKey).(uuid.UUID)
 	// accept invitation
-	err = h.groupService.AcceptGroupInvitation(invitationID, requesterID)
+	invitation, err := h.groupService.AcceptGroupInvitation(invitationID, requesterID)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotAuthorized) {
-			return Error(c, fiber.StatusUnauthorized, fmt.Sprintf(ErrMsgInvitationHandle, err))
-		}
-		return Error(c, fiber.StatusInternalServerError, fmt.Sprintf(ErrMsgInvitationHandle, err))
+		return invitationError(c, err)
 	}
 
-	return Success(c, fiber.StatusOK, SuccessMsgInvitationHandled, nil)
+	return Success(c, fiber.StatusOK, SuccessMsgInvitationHandled, invitation)
 }
 
 // Leave removes the requester from the group. The balance of the requester has to be settled.

@@ -11,7 +11,8 @@ var (
 	MockGroupUpdate                func(requesterID uuid.UUID, groupID uuid.UUID, group dto.GroupInput) (dto.GroupDetailedOutput, error)
 	MockGroupGetByID               func(requesterID uuid.UUID, id uuid.UUID) (dto.GroupDetailedOutput, error)
 	MockGroupGetAll                func(requesterID uuid.UUID, userID uuid.UUID, invitationID uuid.UUID) ([]dto.GroupDetailedOutput, error)
-	MockGroupAcceptGroupInvitation func(invitationID uuid.UUID, userID uuid.UUID) error
+	MockGroupGetInvitation         func(requesterID uuid.UUID, invitationID uuid.UUID) (dto.GroupInvitationOutput, error)
+	MockGroupAcceptGroupInvitation func(invitationID uuid.UUID, userID uuid.UUID) (dto.GroupInvitationOutput, error)
 	MockGroupLeave                 func(requesterID uuid.UUID, groupID uuid.UUID) error
 	MockGroupDelete                func(requesterID uuid.UUID, id uuid.UUID) error
 	MockGroupTransactionPreview    func(requesterID uuid.UUID, id uuid.UUID) ([]dto.TransactionOutput, error)
@@ -46,7 +47,11 @@ func (g GroupServiceMock) Delete(requesterID uuid.UUID, id uuid.UUID) error {
 	return MockGroupDelete(requesterID, id)
 }
 
-func (g GroupServiceMock) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error {
+func (g GroupServiceMock) GetInvitation(requesterID uuid.UUID, invitationID uuid.UUID) (dto.GroupInvitationOutput, error) {
+	return MockGroupGetInvitation(requesterID, invitationID)
+}
+
+func (g GroupServiceMock) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) (dto.GroupInvitationOutput, error) {
 	return MockGroupAcceptGroupInvitation(invitationID, userID)
 }
 

@@ -78,6 +78,7 @@ const (
 
 	// Invitation - SUCCESS
 	SuccessMsgInvitationHandled = "Invitation handled"
+	SuccessMsgInvitationFound   = "Invitation found"
 
 	ErrMsgUserImageUpload = "Could not upload user image: %v"
 )

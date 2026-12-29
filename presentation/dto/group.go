@@ -27,6 +27,18 @@ type GroupDetailedOutput struct {
 	InvitationID uuid.UUID             `json:"invitationID,omitempty"` // include invitationID only if invitationID is set
 }
 
+// GroupInvitationOutput is the preview of a group invitation. It is visible to everybody with the invitation code,
+// so it must not contain private data like emails, bills or balances.
+type GroupInvitationOutput struct {
+	InvitationID uuid.UUID `json:"invitationID"`
+	GroupID      uuid.UUID `json:"groupID"`
+	GroupName    string    `json:"groupName"`
+	OwnerName    string    `json:"ownerName"`
+	MemberCount  int       `json:"memberCount"`
+	Currency     string    `json:"currency"` // empty if no currency was chosen for the group
+	IsMember     bool      `json:"isMember"` // whether the requester is already a member of the group
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Validators
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

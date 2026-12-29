@@ -369,6 +369,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/group/invitation/{id}": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Group"
+                ],
+                "summary": "Get Group Invitation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Invitation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/dto.GeneralResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupInvitationOutput"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/group/invitation/{id}/accept": {
             "post": {
                 "consumes": [
@@ -394,7 +437,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/dto.GeneralResponse"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/dto.GeneralResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupInvitationOutput"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1228,6 +1283,34 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ownerID": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.GroupInvitationOutput": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "description": "empty if no currency was chosen for the group",
+                    "type": "string"
+                },
+                "groupID": {
+                    "type": "string"
+                },
+                "groupName": {
+                    "type": "string"
+                },
+                "invitationID": {
+                    "type": "string"
+                },
+                "isMember": {
+                    "description": "whether the requester is already a member of the group",
+                    "type": "boolean"
+                },
+                "memberCount": {
+                    "type": "integer"
+                },
+                "ownerName": {
                     "type": "string"
                 }
             }

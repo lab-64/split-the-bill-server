@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>SplitIt - Join Group</title>
+    <link rel="icon" type="image/icon" href="/images/favicon.ico">
+    <style>
+        body {
+            font-family: 'Tahoma', sans-serif;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            color: #222;
+        }
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .card {
+            max-width: 420px;
+            width: 100%;
+            padding: 24px;
+            border-radius: 8px;
+            background-color: #fff;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        h1 {
+            font-size: 1.5em;
+            margin-top: 0;
+        }
+        h2 {
+            font-size: 1.1em;
+            margin-top: 28px;
+        }
+        .code {
+            font-family: monospace;
+            font-size: 0.95em;
+            word-break: break-all;
+            padding: 10px;
+            border-radius: 5px;
+            background-color: #f0f0f0;
+        }
+        .button {
+            display: block;
+            margin: 12px 0;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            color: #fff;
+            background-color: #42a5f5;
+            text-decoration: none;
+            cursor: pointer;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .button.primary {
+            background-color: #66bb6a;
+        }
+        ol {
+            text-align: left;
+            padding-left: 20px;
+        }
+        footer {
+            width: 100%;
+            padding: 10px 0;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+        }
+        footer a {
+            color: #fff;
+            text-decoration: none;
+            margin: 0 10px;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="card">
+        {{if .Code}}
+        <h1>You are invited to a group on SplitIt</h1>
+
+        <a id="openApp" class="button primary" href="{{.AndroidOpenURL}}" hidden>Open in SplitIt</a>
+
+        <h2>Join with the invitation code</h2>
+        <div class="code" id="code">{{.Code}}</div>
+        <button class="button" id="copyButton" type="button">Copy code</button>
+        <ol>
+            <li>Open SplitIt and log in.</li>
+            <li>Go to <b>Groups</b> and tap <b>Join Group</b>.</li>
+            <li>Paste the code and tap <b>Join</b>.</li>
+        </ol>
+        {{else}}
+        <h1>This invitation link is not valid</h1>
+        <p>Please ask for a new invitation.</p>
+        {{end}}
+
+        <h2>Don't have SplitIt yet?</h2>
+        <a class="button" href="{{.PlayStoreURL}}">Get it on Google Play</a>
+        {{if .AppStoreURL}}<a class="button" href="{{.AppStoreURL}}">Download on the App Store</a>{{end}}
+        {{if .Code}}<p>After installing, open the invitation link again or join with the code.</p>{{end}}
+    </div>
+</main>
+<footer>
+    <a href="/privacy-policy">Privacy Policy</a> |
+    <a href="/impressum">Impressum</a>
+</footer>
+<script>
+    // the app can only be opened like this on Android, on iOS the link itself opens the app
+    const openApp = document.getElementById('openApp');
+    if (openApp && /android/i.test(navigator.userAgent)) {
+        openApp.hidden = false;
+    }
+    const copyButton = document.getElementById('copyButton');
+    if (copyButton) {
+        copyButton.addEventListener('click', async () => {
+            const code = document.getElementById('code').textContent.trim();
+            try {
+                await navigator.clipboard.writeText(code);
+                copyButton.textContent = 'Copied!';
+            } catch (e) {
+                // clipboard not available (e.g. no https): select the code so it can be copied manually
+                const range = document.createRange();
+                range.selectNodeContents(document.getElementById('code'));
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                copyButton.textContent = 'Select and copy the code above';
+            }
+        });
+    }
+</script>
+</body>
+</html>

@@ -18,7 +18,8 @@ type IGroupService interface {
 	// *Authorization required: requester in group.Members
 	GetByID(requesterID uuid.UUID, id uuid.UUID) (dto.GroupDetailedOutput, error)
 
-	// GetAll returns all groups in which the user is a member or for which the invitation applies.
+	// GetAll returns all groups in which the user is a member, optionally filtered by invitation.
+	// Only groups of the requester are returned, the invitation alone does not give access to a group.
 	// *Authorization required: requesterID == id (for param: userID)
 	GetAll(requesterID uuid.UUID, userID uuid.UUID, invitationID uuid.UUID) ([]dto.GroupDetailedOutput, error)
 
@@ -26,8 +27,11 @@ type IGroupService interface {
 	// *Authorization required: requester == group.Owner
 	Delete(requesterID uuid.UUID, id uuid.UUID) error
 
+	// GetInvitation returns a preview of the group for the invitation, without private data of the group.
+	GetInvitation(requesterID uuid.UUID, invitationID uuid.UUID) (dto.GroupInvitationOutput, error)
+
 	// AcceptGroupInvitation accepts the invitation and adds user to the group.
-	AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error
+	AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) (dto.GroupInvitationOutput, error)
 
 	Leave(requesterID uuid.UUID, groupID uuid.UUID) error
 

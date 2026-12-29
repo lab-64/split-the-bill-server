@@ -177,6 +177,70 @@ func TestGroupService_GetAll_NoFilter(t *testing.T) {
 	assert.Equalf(t, TestUser.ID, requestedUserID, "Groups must be filtered by requester")
 }
 
+func TestGroupService_GetAll_InvitationOnlyOwnGroups(t *testing.T) {
+	var requestedUserID uuid.UUID
+	mocks.MockGroupGetGroups = func(userID uuid.UUID, invitationID uuid.UUID) ([]model.Group, error) {
+		requestedUserID = userID
+		return nil, nil
+	}
+	// the invitation code alone must not give access to the members, bills and balances of a group
+	_, err := groupService.GetAll(TestUser.ID, uuid.Nil, TestGroup.InvitationID)
+	assert.Nilf(t, err, "Unexpected error")
+	assert.Equalf(t, TestUser.ID, requestedUserID, "Groups must be filtered by requester")
+}
+
+func TestGroupService_GetInvitation(t *testing.T) {
+	mocks.MockGroupGetGroups = func(userID uuid.UUID, invitationID uuid.UUID) ([]model.Group, error) {
+		if invitationID == TestGroup.InvitationID {
+			return []model.Group{TestGroup}, nil
+		}
+		return nil, nil
+	}
+	outsider := uuid.New()
+
+	invitation, err := groupService.GetInvitation(outsider, TestGroup.InvitationID)
+	assert.Nilf(t, err, "Unexpected error")
+	assert.Equal(t, TestGroup.ID, invitation.GroupID)
+	assert.Equal(t, TestGroup.Name, invitation.GroupName)
+	assert.Equal(t, TestUser.Username, invitation.OwnerName)
+	assert.Equal(t, 2, invitation.MemberCount)
+	assert.False(t, invitation.IsMember)
+
+	invitation, err = groupService.GetInvitation(TestUser2.ID, TestGroup.InvitationID)
+	assert.Nilf(t, err, "Unexpected error")
+	assert.True(t, invitation.IsMember)
+
+	_, err = groupService.GetInvitation(outsider, uuid.New())
+	assert.Equal(t, domain.ErrInvitationNotFound, err)
+}
+
+func TestGroupService_AcceptGroupInvitation(t *testing.T) {
+	mocks.MockGroupGetGroups = func(userID uuid.UUID, invitationID uuid.UUID) ([]model.Group, error) {
+		if invitationID == TestGroup.InvitationID {
+			return []model.Group{TestGroup}, nil
+		}
+		return nil, nil
+	}
+	var joined []uuid.UUID
+	mocks.MockGroupAcceptGroupInvitation = func(invitationID uuid.UUID, userID uuid.UUID) error {
+		joined = append(joined, userID)
+		return nil
+	}
+	outsider := uuid.New()
+
+	invitation, err := groupService.AcceptGroupInvitation(TestGroup.InvitationID, outsider)
+	assert.Nilf(t, err, "Unexpected error")
+	assert.Equal(t, TestGroup.ID, invitation.GroupID)
+	assert.True(t, invitation.IsMember)
+	assert.Equal(t, 3, invitation.MemberCount)
+
+	_, err = groupService.AcceptGroupInvitation(TestGroup.InvitationID, TestUser2.ID)
+	assert.Equal(t, domain.ErrAlreadyMember, err)
+	_, err = groupService.AcceptGroupInvitation(uuid.New(), outsider)
+	assert.Equal(t, domain.ErrInvitationNotFound, err)
+	assert.Equal(t, []uuid.UUID{outsider}, joined, "Only the valid invitation of a non-member may be accepted")
+}
+
 func TestGroupService_Update_OwnerNotMember(t *testing.T) {
 	mocks.MockGroupGetGroupByID = func(id uuid.UUID) (model.Group, error) {
 		return TestGroup, nil

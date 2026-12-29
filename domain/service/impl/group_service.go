@@ -91,8 +91,9 @@ func (g *GroupService) GetAll(requesterID uuid.UUID, userID uuid.UUID, invitatio
 	if userID != uuid.Nil && requesterID != userID {
 		return nil, ErrNotAuthorized
 	}
-	// without any filter only the requester's own groups are returned (prevents listing all groups)
-	if userID == uuid.Nil && invitationID == uuid.Nil {
+	// only the requester's own groups are returned, also when filtering by invitation
+	// (the invitation code alone must not reveal members, bills and balances)
+	if userID == uuid.Nil {
 		userID = requesterID
 	}
 	groups, err := g.groupStorage.GetGroups(userID, invitationID)
@@ -126,9 +127,40 @@ func (g *GroupService) Delete(requesterID uuid.UUID, id uuid.UUID) error {
 	return g.groupStorage.DeleteGroup(id)
 }
 
-func (g *GroupService) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) error {
-	err := g.groupStorage.AcceptGroupInvitation(invitationID, userID)
-	return err
+func (g *GroupService) getGroupByInvitation(invitationID uuid.UUID) (model.Group, error) {
+	groups, err := g.groupStorage.GetGroups(uuid.Nil, invitationID)
+	if err != nil {
+		return model.Group{}, err
+	}
+	if len(groups) == 0 {
+		return model.Group{}, ErrInvitationNotFound
+	}
+	return groups[0], nil
+}
+
+func (g *GroupService) GetInvitation(requesterID uuid.UUID, invitationID uuid.UUID) (dto.GroupInvitationOutput, error) {
+	group, err := g.getGroupByInvitation(invitationID)
+	if err != nil {
+		return dto.GroupInvitationOutput{}, err
+	}
+	return converter.ToGroupInvitationDTO(group, requesterID), nil
+}
+
+func (g *GroupService) AcceptGroupInvitation(invitationID uuid.UUID, userID uuid.UUID) (dto.GroupInvitationOutput, error) {
+	group, err := g.getGroupByInvitation(invitationID)
+	if err != nil {
+		return dto.GroupInvitationOutput{}, err
+	}
+	if group.IsMember(userID) {
+		return dto.GroupInvitationOutput{}, ErrAlreadyMember
+	}
+	if err = g.groupStorage.AcceptGroupInvitation(invitationID, userID); err != nil {
+		return dto.GroupInvitationOutput{}, err
+	}
+	invitation := converter.ToGroupInvitationDTO(group, userID)
+	invitation.IsMember = true
+	invitation.MemberCount++
+	return invitation, nil
 }
 
 func (g *GroupService) Leave(requesterID uuid.UUID, groupID uuid.UUID) error {
