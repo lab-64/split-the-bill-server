@@ -201,6 +201,7 @@ func (g *GroupStorage) CreateGroupTransaction(transaction model.GroupTransaction
 func (g *GroupStorage) GetAllGroupTransactions(userID uuid.UUID) ([]model.GroupTransaction, error) {
 	var groupTransactions []entity.GroupTransaction
 
+	// all transactions of the groups of the user, and from groups the user left only the own payments
 	tx := g.DB.
 		Unscoped().
 		Order("date desc").
@@ -208,10 +209,32 @@ func (g *GroupStorage) GetAllGroupTransactions(userID uuid.UUID) ([]model.GroupT
 		Preload("Transactions.Debtor").
 		Preload("Transactions.Creditor").
 		Where("group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)", userID).
+		Or("id IN (SELECT group_transaction_id FROM transactions WHERE debtor_id = ? OR creditor_id = ?)", userID, userID).
 		Find(&groupTransactions)
 
 	if tx.Error != nil {
 		return nil, tx.Error
+	}
+
+	var memberGroupIDs []uuid.UUID
+	if err := g.DB.Table("group_members").Where("user_id = ?", userID).Pluck("group_id", &memberGroupIDs).Error; err != nil {
+		return nil, err
+	}
+	isMember := make(map[uuid.UUID]bool, len(memberGroupIDs))
+	for _, groupID := range memberGroupIDs {
+		isMember[groupID] = true
+	}
+	for i, groupTransaction := range groupTransactions {
+		if isMember[groupTransaction.GroupID] {
+			continue
+		}
+		var own []entity.Transaction
+		for _, transaction := range groupTransaction.Transactions {
+			if transaction.DebtorID == userID || transaction.CreditorID == userID {
+				own = append(own, transaction)
+			}
+		}
+		groupTransactions[i].Transactions = own
 	}
 
 	return converter.ToGroupTransactionModels(groupTransactions), nil

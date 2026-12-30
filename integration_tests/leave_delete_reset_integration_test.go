@@ -519,3 +519,57 @@ func TestSettleUp(t *testing.T) {
 	resp = request(t, http.MethodPost, settleRoute, dto.GroupTransactionInput{ExpectedTransactions: toExpected(preview)}, owner.Cookie, nil)
 	assert.Equal(t, http.StatusConflict, resp.StatusCode, "Empty preview must not settle new debts")
 }
+
+func getTransactions(t *testing.T, user testUser) []dto.GroupTransactionOutput {
+	var transactions []dto.GroupTransactionOutput
+	resp := request(t, http.MethodGet, "/api/group/transaction/?userId="+user.ID.String(), nil, user.Cookie, &transactions)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	return transactions
+}
+
+func TestTransactionsAfterLeaving(t *testing.T) {
+	owner, a, b := newUser(t), newUser(t), newUser(t)
+	group := newGroup(t, owner, "EUR", a, b)
+	// a and b owe the owner 10 each, the group is settled with two payments
+	newBill(t, owner, group.ID, 30, owner.ID, a.ID, b.ID)
+	var preview []dto.TransactionOutput
+	require.Equal(t, http.StatusOK, request(t, http.MethodGet, "/api/group/"+group.ID.String()+"/transaction/preview", nil, owner.Cookie, &preview).StatusCode)
+	require.Equal(t, http.StatusCreated, request(t, http.MethodPost, "/api/group/"+group.ID.String()+"/transaction/",
+		dto.GroupTransactionInput{ExpectedTransactions: toExpected(preview)}, owner.Cookie, nil).StatusCode)
+	// a group a never was a member of
+	other := newGroup(t, owner, "", b)
+	newBill(t, owner, other.ID, 20, owner.ID, b.ID)
+	require.Equal(t, http.StatusOK, request(t, http.MethodGet, "/api/group/"+other.ID.String()+"/transaction/preview", nil, owner.Cookie, &preview).StatusCode)
+	require.Equal(t, http.StatusCreated, request(t, http.MethodPost, "/api/group/"+other.ID.String()+"/transaction/",
+		dto.GroupTransactionInput{ExpectedTransactions: toExpected(preview)}, owner.Cookie, nil).StatusCode)
+
+	require.Equal(t, http.StatusOK, request(t, http.MethodPost, "/api/group/"+group.ID.String()+"/leave", nil, a.Cookie, nil).StatusCode)
+
+	// after leaving, a still sees the own payment, but not the payments of the other members
+	transactions := getTransactions(t, a)
+	require.Equal(t, 1, len(transactions), "Only the settlement of the left group, not of other groups")
+	assert.Equal(t, group.ID, transactions[0].GroupID)
+	assert.Equal(t, "Test Group", transactions[0].GroupName)
+	assert.Equal(t, "EUR", transactions[0].Currency)
+	require.Equal(t, 1, len(transactions[0].Transactions), "Payments of other members must not be shown")
+	assert.Equal(t, a.ID, transactions[0].Transactions[0].Debtor.ID)
+	assert.Equal(t, owner.ID, transactions[0].Transactions[0].Creditor.ID)
+	assert.InDelta(t, 10, transactions[0].Transactions[0].Amount, 0.001)
+
+	// members still see all payments of their groups
+	for _, user := range []testUser{owner, b} {
+		transactions = getTransactions(t, user)
+		require.Equal(t, 2, len(transactions))
+		for _, transaction := range transactions {
+			if transaction.GroupID == group.ID {
+				assert.Equal(t, 2, len(transaction.Transactions), "Members must see all payments")
+			}
+		}
+	}
+
+	// after joining again, all payments of the group are shown again
+	require.Equal(t, http.StatusOK, request(t, http.MethodPost, "/api/group/invitation/"+group.InvitationID.String()+"/accept", nil, a.Cookie, nil).StatusCode)
+	transactions = getTransactions(t, a)
+	require.Equal(t, 1, len(transactions))
+	assert.Equal(t, 2, len(transactions[0].Transactions))
+}

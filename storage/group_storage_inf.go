@@ -30,6 +30,7 @@ type IGroupStorage interface {
 	// CreateGroupTransaction creates a new group transaction and clears the group
 	CreateGroupTransaction(transaction model.GroupTransaction) (model.GroupTransaction, error)
 
-	// GetAllGroupTransactions returns all transactions for groups where user is a member
+	// GetAllGroupTransactions returns all transactions for groups where user is a member,
+	// and for groups the user left the transactions in which the user pays or receives money
 	GetAllGroupTransactions(userID UUID) ([]model.GroupTransaction, error)
 }
